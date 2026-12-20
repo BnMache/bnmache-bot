@@ -1,5 +1,6 @@
-const { Client, GatewayIntentBits, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder, REST, Routes, PermissionFlagsBits, ChannelType } = require('discord.js');
+const { Client, GatewayIntentBits, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, REST, Routes, PermissionFlagsBits, ChannelType } = require('discord.js');
 const commands = require('./komutlar');
+const { openTicket, handleCekilis, sendTicketPanel } = require('./ozellikler');
 const express = require('express');
 const app = express(); app.get('/', (req, res) => res.send('Aktif!')); app.listen(process.env.PORT || 3000);
 const client = new Client({ intents: new Array(GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildVoiceStates, GatewayIntentBits.GuildInvites) });
@@ -13,18 +14,9 @@ client.on('messageCreate', async m => { if (m.author.bot) return; db.msgTotal++;
 client.on('guildMemberAdd', async m => { const ch = db.giris && m.guild.channels.cache.get(db.giris); if (ch) ch.send({ embeds: new Array(new EmbedBuilder().setColor('#0ea5e9').setAuthor({ name: 'SUNUCUMUZA HOŞ GELDİN!', iconURL: m.guild.iconURL({ dynamic: true }) }).setThumbnail(m.user.displayAvatarURL({ dynamic: true, size: 256 })).setTitle(m.user.username).setDescription('📥 ' + m + ' aramıza katıldı!\n👥 Üye #' + m.guild.memberCount).setTimestamp()) }); const oldInvs = db.invites.get(m.guild.id) || new Map(), newInvs = await m.guild.invites.fetch().catch(() => null); if (newInvs) { const used = newInvs.find(x => (oldInvs.get(x.code) || 0) < x.uses); db.invites.set(m.guild.id, new Map(newInvs.map(x => new Array(x.code, x.uses)))); if (used && used.inviter) { const cnt = (db.userInvites.get(used.inviter.id) || 0) + 1; db.userInvites.set(used.inviter.id, cnt); const dCh = db.davetLog && m.guild.channels.cache.get(db.davetLog); if (dCh) dCh.send({ embeds: new Array(new EmbedBuilder().setColor('#22c55e').setTitle('📨 Davet Log').setDescription('📥 ' + m + ' katıldı!\n👤 Davet Eden: ' + used.inviter + '\n🏆 Toplam Davet: ' + cnt).setTimestamp()) }); } } });
 client.on('guildMemberRemove', m => { const ch = db.cikis && m.guild.channels.cache.get(db.cikis); if (ch) ch.send({ embeds: new Array(new EmbedBuilder().setColor('#ef4444').setAuthor({ name: 'SUNUCUMUZDAN AYRILDI!', iconURL: m.guild.iconURL({ dynamic: true }) }).setThumbnail(m.user.displayAvatarURL({ dynamic: true, size: 256 })).setTitle(m.user.username).setDescription('📤 ' + m.user.tag + ' ayrıldı.\n👥 Kalan Üye: #' + m.guild.memberCount).setTimestamp()) }); });
 
-async function openTicket(i, tur) {
-  const existing = i.guild.channels.cache.find(c => c.topic === 'ticket-' + i.user.id); if (existing) return i.reply({ content: '❌ Zaten açık bir talebin var: ' + existing, ephemeral: true });
-  const ch = await i.guild.channels.create({ name: 'ticket-' + i.user.username.toLowerCase().replace(/[^a-z0-9]/g, ''), type: ChannelType.GuildText, topic: 'ticket-' + i.user.id, permissionOverwrites: new Array({ id: i.guild.id, deny: new Array(PermissionFlagsBits.ViewChannel) }, { id: i.user.id, allow: new Array(PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages) }) });
-  const row = new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('ticket_kapat').setLabel('🔒 Talebi Kapat').setStyle(ButtonStyle.Danger));
-  await ch.send({ content: '' + i.user, embeds: new Array(new EmbedBuilder().setColor('#5865F2').setTitle('🎫 ' + tur).setDescription('Merhaba ' + i.user + ', talebin açıldı! Yetkililer ilgilenecektir.')), components: new Array(row) });
-  const tLog = db.ticketLog && i.guild.channels.cache.get(db.ticketLog); if (tLog) tLog.send({ embeds: new Array(new EmbedBuilder().setColor('#38bdf8').setTitle('🎫 Ticket Açıldı').setDescription('👤 Açan: ' + i.user + '\n📂 Tür: ' + tur + '\n📍 Kanal: ' + ch).setTimestamp()) });
-  return i.reply({ content: '✅ Talebin açıldı: ' + ch, ephemeral: true });
-}
-
 client.on('interactionCreate', async i => {
-  if (i.isStringSelectMenu() && i.customId === 'ticket_menu') return openTicket(i, i.values[0]);
-  if (i.isButton()) { if (i.customId === 'ticket_ac') return openTicket(i, 'Genel Destek'); if (i.customId === 'ticket_kapat') { const tLog = db.ticketLog && i.guild.channels.cache.get(db.ticketLog); if (tLog) tLog.send({ embeds: new Array(new EmbedBuilder().setColor('#ef4444').setTitle('🔒 Ticket Kapatıldı').setDescription('📍 Kanal: ' + i.channel.name + '\n🛡️ Kapatan: ' + i.user).setTimestamp()) }); await i.reply('🔒 Kapatılıyor...'); return setTimeout(() => i.channel.delete().catch(() => {}), 3000); } return; }
+  if (i.isStringSelectMenu() && i.customId === 'ticket_menu') return openTicket(i, i.values[0], db);
+  if (i.isButton()) { if (i.customId === 'ticket_ac') return openTicket(i, 'Genel Destek', db); if (i.customId === 'ticket_kapat') { const tLog = db.ticketLog && i.guild.channels.cache.get(db.ticketLog); if (tLog) tLog.send({ embeds: new Array(new EmbedBuilder().setColor('#ef4444').setTitle('🔒 Ticket Kapatıldı').setDescription('📍 Kanal: ' + i.channel.name + '\n🛡️ Kapatan: ' + i.user).setTimestamp()) }); await i.reply('🔒 Kapatılıyor...'); return setTimeout(() => i.channel.delete().catch(() => {}), 3000); } return; }
   if (!i.isChatInputCommand()) return;
   const c = i.commandName;
   if (c === 'yardım') return i.reply({ content: 'Komutlar: /çekiliş, /reroll, /drop, /çark, /ticket, /ticket-ekle, /ticket-çıkar, /ticket-log-ayarla, /davet, /davet-log-ayarla, /sunucuistatistik, /giris-ayarla, /cikis-ayarla, /tikcarpi, /kick-yayin, /temizle, /kilit, /kilit-aç, /yasakla', ephemeral: true });
@@ -32,6 +24,20 @@ client.on('interactionCreate', async i => {
   if (c === 'davet-log-ayarla') { db.davetLog = i.options.getChannel('kanal').id; return i.reply('✅ Davet log ayarlandı.'); }
   if (c === 'ticket-log-ayarla') { db.ticketLog = i.options.getChannel('kanal').id; return i.reply('✅ Ticket log ayarlandı.'); }
   if (c === 'sunucuistatistik') { const g = i.guild, chs = g.channels.cache, yazi = chs.filter(x => x.type === ChannelType.GuildText).size, ses = chs.filter(x => x.type === ChannelType.GuildVoice).size, kat = chs.filter(x => x.type === ChannelType.GuildCategory).size; return i.reply({ embeds: new Array(new EmbedBuilder().setColor('#2b2d31').setTitle(g.name + ' | Sunucu Bilgileri').setThumbnail(g.iconURL({ dynamic: true })).setDescription('👑 Sunucu Sahibi\n<@' + g.ownerId + '>\n\n🆔 Sunucu ID\n' + g.id + '\n\n📅 Oluşturulma Tarihi\n<t:' + Math.floor(g.createdTimestamp / 1000) + ':F>\n\n📁 Kanal Sayısı [' + chs.size + ']\n' + yazi + ' Yazı | ' + ses + ' Ses | ' + kat + ' Kategori\n\n👥 Üye Sayısı\n' + g.memberCount + '\n\n🎉 Rol Sayısı\n' + g.roles.cache.size + '\n\n💎 Boost sayısı\n' + (g.premiumSubscriptionCount || 0) + '\n\n💬 Toplam Mesaj Sayısı\n📅 Son 1 gün: ' + db.msgDay + '\n📊 Toplam: ' + db.msgTotal + '\n\n🔊 Toplam Ses Aktivitesi\n📅 Son 1 gün: ' + db.voiceDay + 'd\n📊 Toplam: ' + db.voiceMins + 'd').setTimestamp()) }); }
-  if (c === 'giris-ayarla') { db.giris = i.options.getChannel('kanal').id; return i.reply('✅ Giriş kanalı ayarlandı.'); }
-  if (c === 'cikis-ayarla') { db.cikis = i.options.getChannel('kanal').id; return i.reply('✅ Çıkış kanalı ayarlandı.'); }
-  if (c === 'tikcarpi') { db.tik = i.options.getChannel('kanal').id; return i.reply('✅ Oylama kanalı ayarlandı.'); }
+  if (c === 'giris-ayarla') { db.giris = i.options.getChannel('kanal').id; return i.reply('✅ Ayarlandı.'); }
+  if (c === 'cikis-ayarla') { db.cikis = i.options.getChannel('kanal').id; return i.reply('✅ Ayarlandı.'); }
+  if (c === 'tikcarpi') { db.tik = i.options.getChannel('kanal').id; return i.reply('✅ Ayarlandı.'); }
+  if (c === 'çekiliş') return handleCekilis(i, db);
+  if (c === 'reroll') return db.sonHavuz.length ? i.reply('🎊 Yeni kazanan: <@' + db.sonHavuz[Math.floor(Math.random() * db.sonHavuz.length)] + '>! (' + db.sonOdul + ')') : i.reply({ content: 'Çekiliş yok.', ephemeral: true });
+  if (c === 'drop') { const odul = i.options.getString('odul'), row = new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('dr').setLabel('⚡ KAP!').setStyle(ButtonStyle.Danger)), msg = await i.reply({ content: '🎁 DROP: ' + odul, components: new Array(row), fetchReply: true }); msg.createMessageComponentCollector({ max: 1, time: 60000 }).on('collect', async b => b.update({ content: '🏆 Kazanan: ' + b.user + ' (' + odul + ')', components: new Array() })); }
+  if (c === 'çark') { const l = i.options.getString('secenekler').split(','); return i.reply('🎡 Sonuç: ' + l[Math.floor(Math.random() * l.length)].trim()); }
+  if (c === 'ticket') return sendTicketPanel(i);
+  if (c === 'ticket-ekle') { await i.channel.permissionOverwrites.edit(i.options.getUser('kullanici').id, { ViewChannel: true, SendMessages: true }); return i.reply('✅ Eklendi.'); }
+  if (c === 'ticket-çıkar') { await i.channel.permissionOverwrites.delete(i.options.getUser('kullanici').id); return i.reply('✅ Çıkarıldı.'); }
+  if (c === 'kick-yayin') return i.reply('🟢 CANLI YAYIN: ' + i.options.getString('baslik') + '\n🔗 ' + KICK + '\n@everyone');
+  if (c === 'temizle') { await i.channel.bulkDelete(i.options.getInteger('sayi'), true); return i.reply({ content: '🧹 Silindi.', ephemeral: true }); }
+  if (c === 'kilit') { await i.channel.permissionOverwrites.edit(i.guild.id, { SendMessages: false }); return i.reply('🔒 Kilitlendi.'); }
+  if (c === 'kilit-aç') { await i.channel.permissionOverwrites.edit(i.guild.id, { SendMessages: true }); return i.reply('🔓 Açıldı.'); }
+  if (c === 'yasakla') { const u = i.options.getUser('kullanici'); await i.guild.members.ban(u.id); return i.reply('🔨 ' + u.tag + ' yasaklandı.'); }
+});
+client.login(process.env.TOKEN);
