@@ -1,9 +1,9 @@
 const { Client, GatewayIntentBits, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, REST, Routes, PermissionFlagsBits, ChannelType } = require('discord.js');
 const commands = require('./komutlar');
-const { openTicket, handleCekilis, sendTicketPanel } = require('./ozellikler');
+const { openTicket, handleCekilis, handleGwButton, sendTicketPanel } = require('./ozellikler');
 const express = require('express');
 const app = express(); app.use((req, res, next) => { res.header('Access-Control-Allow-Origin', '*'); next(); });
-const db = { giris: null, cikis: null, tik: null, davetLog: null, ticketLog: null, msgTotal: 0, msgDay: 0, voiceMins: 0, voiceDay: 0, voiceJoin: new Map(), invites: new Map(), userInvites: new Map(), sonHavuz: new Array(), sonOdul: '', aktifCekilis: null };
+const db = { giris: null, cikis: null, tik: null, davetLog: null, ticketLog: null, msgTotal: 0, msgDay: 0, voiceMins: 0, voiceDay: 0, voiceJoin: new Map(), invites: new Map(), userInvites: new Map(), sonHavuz: new Array(), sonOdul: '', aktifCekilis: null, gwMap: new Map() };
 const client = new Client({ intents: new Array(GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildVoiceStates, GatewayIntentBits.GuildInvites) });
 const SITE = 'https://netlify.app', KICK = 'https://kick.com', IP = 'https://chickennw.com', LT = String.fromCharCode(60);
 
@@ -30,7 +30,7 @@ client.on('guildMemberRemove', m => {
 
 client.on('interactionCreate', async i => {
   if (i.isStringSelectMenu() && i.customId === 'ticket_menu') return openTicket(i, i.values[0], db);
-  if (i.isButton()) { if (i.customId === 'ticket_ac') return openTicket(i, 'Genel Destek', db); if (i.customId === 'ticket_kapat') { const tLog = db.ticketLog && i.guild.channels.cache.get(db.ticketLog); if (tLog) tLog.send({ embeds: new Array(new EmbedBuilder().setColor('#ef4444').setTitle('🔒 Ticket Kapatıldı').setDescription('📍 Kanal: ' + i.channel.name + '\n🛡️ Kapatan: ' + LT + '@' + i.user.id + '>').setTimestamp()) }); await i.reply('🔒 Kapatılıyor...'); return setTimeout(() => i.channel.delete().catch(() => {}), 3000); } return; }
+  if (i.isButton()) { if (i.customId === 'gw_join' || i.customId === 'gw_list') return handleGwButton(i, db); if (i.customId === 'ticket_ac') return openTicket(i, 'Genel Destek', db); if (i.customId === 'ticket_kapat') { const tLog = db.ticketLog && i.guild.channels.cache.get(db.ticketLog); if (tLog) tLog.send({ embeds: new Array(new EmbedBuilder().setColor('#ef4444').setTitle('🔒 Ticket Kapatıldı').setDescription('📍 Kanal: ' + i.channel.name + '\n🛡️ Kapatan: ' + LT + '@' + i.user.id + '>').setTimestamp()) }); await i.reply('🔒 Kapatılıyor...'); return setTimeout(() => i.channel.delete().catch(() => {}), 3000); } return; }
   if (!i.isChatInputCommand()) return;
   const c = i.commandName;
   if (c === 'yardım') return i.reply({ content: 'Komutlar: /çekiliş, /reroll, /drop, /çark, /ticket, /ticket-ekle, /ticket-çıkar, /ticket-log-ayarla, /davet, /davet-log-ayarla, /sunucuistatistik, /giris-ayarla, /cikis-ayarla, /tikcarpi, /kick-yayin, /temizle, /kilit, /kilit-aç, /yasakla', ephemeral: true });
