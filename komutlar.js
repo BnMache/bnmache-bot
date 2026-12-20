@@ -9,7 +9,15 @@ module.exports = new Array(
   new SlashCommandBuilder().setName('giris-ayarla').setDescription('Giriş kanalı').addChannelOption(o => o.setName('kanal').setDescription('Kanal').setRequired(true)).setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
   new SlashCommandBuilder().setName('cikis-ayarla').setDescription('Çıkış kanalı').addChannelOption(o => o.setName('kanal').setDescription('Kanal').setRequired(true)).setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
   new SlashCommandBuilder().setName('tikcarpi').setDescription('Oylama kanalı').addChannelOption(o => o.setName('kanal').setDescription('Kanal').setRequired(true)).setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
-  new SlashCommandBuilder().setName('çekiliş').setDescription('Şans rollü çekiliş başlatır').addStringOption(o => o.setName('ad').setDescription('Ad').setRequired(true)).addStringOption(o => o.setName('odul').setDescription('Ödül').setRequired(true)).addIntegerOption(o => o.setName('dakika').setDescription('Süre').setRequired(true)).addRoleOption(o => o.setName('sans-rol-1').setDescription('2x Rol')).addRoleOption(o => o.setName('sans-rol-2').setDescription('3x Rol')).addRoleOption(o => o.setName('gerekli-rol').setDescription('Zorunlu Rol')).addIntegerOption(o => o.setName('gerekli-davet').setDescription('Min Davet')).setDefaultMemberPermissions(PermissionFlagsBits.ManageEvents),
+  new SlashCommandBuilder().setName('çekiliş').setDescription('Şans rollü ve çoklu kazananlı çekiliş başlatır')
+    .addStringOption(o => o.setName('odul').setDescription('Ödül').setRequired(true))
+    .addIntegerOption(o => o.setName('kazanan').setDescription('Kazanan kişi sayısı (Örn: 1, 2, 3)').setRequired(true))
+    .addIntegerOption(o => o.setName('dakika').setDescription('Süre (dakika)').setRequired(true))
+    .addRoleOption(o => o.setName('sans-rol-1').setDescription('2x Şans Rolü'))
+    .addRoleOption(o => o.setName('sans-rol-2').setDescription('3x Şans Rolü'))
+    .addRoleOption(o => o.setName('gerekli-rol').setDescription('Zorunlu Rol'))
+    .addIntegerOption(o => o.setName('gerekli-davet').setDescription('Min Davet'))
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageEvents),
   new SlashCommandBuilder().setName('reroll').setDescription('Yeniden kazanan seçer').setDefaultMemberPermissions(PermissionFlagsBits.ManageEvents),
   new SlashCommandBuilder().setName('drop').setDescription('Hızlı ödül başlatır').addStringOption(o => o.setName('odul').setDescription('Ödül').setRequired(true)).setDefaultMemberPermissions(PermissionFlagsBits.ManageEvents),
   new SlashCommandBuilder().setName('çark').setDescription('Çark çevirir').addStringOption(o => o.setName('secenekler').setDescription('Virgülle ayır').setRequired(true)),
