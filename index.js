@@ -4,10 +4,8 @@ const {
   PermissionFlagsBits, ChannelType
 } = require('discord.js');
 const express = require('express');
-const cors = require('cors');
 
 const app = express();
-app.use(cors());
 app.get('/', (req, res) => res.send('BnMache Bot Aktif!'));
 app.listen(process.env.PORT || 3000);
 
@@ -16,12 +14,11 @@ const client = new Client({
     GatewayIntentBits.Guilds,
     GatewayIntentBits.GuildMessages,
     GatewayIntentBits.MessageContent,
-    GatewayIntentBits.GuildMembers,
-    GatewayIntentBits.GuildVoiceStates
+    GatewayIntentBits.GuildMembers
   ]
 });
 
-const db = { girisKanal: null, cikisKanal: null, tikCarpiKanal: null, sonKatilanlar: [], sonOdul: '' };
+const db = { giris: null, cikis: null, tik: null, katilanlar: [], odul: '' };
 const SITE = ['https://', 'bnmachedc', '.netlify.app'].join('');
 const KICK = ['https://', 'https://kick.com', 'bnmache'].join('');
 const IP = ['oyna.', 'chickennw', '.com'].join('');
@@ -85,7 +82,7 @@ client.once('ready', async () => {
 
 client.on('messageCreate', async m => {
   if (m.author.bot) return;
-  if (db.tikCarpiKanal && m.channel.id === db.tikCarpiKanal) {
+  if (db.tik && m.channel.id === db.tik) {
     await m.react('✅').catch(() => {});
     await m.react('❌').catch(() => {});
   }
@@ -97,12 +94,12 @@ client.on('messageCreate', async m => {
 });
 
 client.on('guildMemberAdd', m => {
-  const ch = db.girisKanal && m.guild.channels.cache.get(db.girisKanal);
+  const ch = db.giris && m.guild.channels.cache.get(db.giris);
   if (ch) ch.send({ embeds: [new EmbedBuilder().setColor('#22c55e').setTitle('📥 Hoş Geldin!').setDescription(`${m} aramıza katıldı! Toplam: **${m.guild.memberCount}**`)] });
 });
 
 client.on('guildMemberRemove', m => {
-  const ch = db.cikisKanal && m.guild.channels.cache.get(db.cikisKanal);
+  const ch = db.cikis && m.guild.channels.cache.get(db.cikis);
   if (ch) ch.send({ embeds: [new EmbedBuilder().setColor('#ef4444').setTitle('📤 Görüşürüz!').setDescription(`**${m.user.tag}** ayrıldı. Kalan: **${m.guild.memberCount}**`)] });
 });
 
@@ -133,14 +130,14 @@ client.on('interactionCreate', async i => {
   if (c === 'ping') return i.reply(`🏓 **${client.ws.ping}ms**`);
   if (c === 'davet') return i.reply(`🔗 **Site:** ${SITE}\n🎮 **IP:** \`${IP}\``);
   if (c === 'sunucuistatistik') return i.reply(`📊 **${i.guild.name}** — Üye: **${i.guild.memberCount}** | Boost: **${i.guild.premiumTier}. Seviye**`);
-  if (c === 'giris-ayarla') { db.girisKanal = i.options.getChannel('kanal').id; return i.reply('✅ Giriş kanalı ayarlandı.'); }
-  if (c === 'cikis-ayarla') { db.cikisKanal = i.options.getChannel('kanal').id; return i.reply('✅ Çıkış kanalı ayarlandı.'); }
-  if (c === 'tikcarpi') { db.tikCarpiKanal = i.options.getChannel('kanal').id; return i.reply('✅ Tik/Çarpı kanalı ayarlandı.'); }
+  if (c === 'giris-ayarla') { db.giris = i.options.getChannel('kanal').id; return i.reply('✅ Giriş kanalı ayarlandı.'); }
+  if (c === 'cikis-ayarla') { db.cikis = i.options.getChannel('kanal').id; return i.reply('✅ Çıkış kanalı ayarlandı.'); }
+  if (c === 'tikcarpi') { db.tik = i.options.getChannel('kanal').id; return i.reply('✅ Tik/Çarpı kanalı ayarlandı.'); }
   if (c === 'çekiliş') {
     const odul = i.options.getString('odul');
     const dk = i.options.getInteger('dakika');
     const set = new Set();
-    db.sonOdul = odul;
+    db.odul = odul;
     const btn = new ButtonBuilder().setCustomId('gw').setLabel('🎉 Katıl (0)').setStyle(ButtonStyle.Success);
     const row = new ActionRowBuilder().addComponents(btn);
     const msg = await i.reply({ content: `🎉 **ÇEKİLİŞ:** ${odul} (${dk} dk)`, components: [row], fetchReply: true });
@@ -148,7 +145,7 @@ client.on('interactionCreate', async i => {
     col.on('collect', async b => {
       if (set.has(b.user.id)) return b.reply({ content: 'Zaten katıldın!', ephemeral: true });
       set.add(b.user.id);
-      db.sonKatilanlar = Array.from(set);
+      db.katilanlar = Array.from(set);
       btn.setLabel(`🎉 Katıl (${set.size})`);
       await b.update({ components: [row] });
     });
@@ -159,8 +156,10 @@ client.on('interactionCreate', async i => {
     });
   }
   if (c === 'reroll') {
-    if (!db.sonKatilanlar.length) return i.reply({ content: 'Önceki çekiliş yok.', ephemeral: true });
-    return i.reply(`🎊 Yeni kazanan: <@${db.sonKatilanlar[Math.floor(Math.random() * db.sonKatilanlar.length)]}>!`);
+    if (!db.katilanlar.length) return i.reply({ content: 'Önceki çekiliş yok.', ephemeral: true });
+    return i.reply(`🎊 Yeni kazanan: <@${db.katilanlar[Math.floor(Math.random() * db.katilanlar.length)]}>!`);
   }
   if (c === 'drop') {
     const odul = i.options.getString('odul');
+    const row = new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('dr').setLabel('⚡ KAP!').setStyle(ButtonStyle.Danger));
+    const msg = await i.reply({ content: `🎁 **DROP:** ${odul}`, components: [row], fetchReply: true });
