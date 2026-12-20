@@ -12,8 +12,9 @@ async function openTicket(i, tur, db) {
 }
 
 async function handleCekilis(i, db) {
-  const ad = i.options.getString('ad'), odul = i.options.getString('odul'), dk = i.options.getInteger('dakika'), r1 = i.options.getRole('sans-rol-1'), r2 = i.options.getRole('sans-rol-2'), gRol = i.options.getRole('gerekli-rol'), gDavet = i.options.getInteger('gerekli-davet') || 0, set = new Set(), bitis = Math.floor((Date.now() + dk * 60000) / 1000); db.sonOdul = odul;
+  const ad = i.options.getString('ad'), odul = i.options.getString('odul'), dk = i.options.getInteger('dakika'), r1 = i.options.getRole('sans-rol-1'), r2 = i.options.getRole('sans-rol-2'), gRol = i.options.getRole('gerekli-rol'), gDavet = i.options.getInteger('gerekli-davet') || 0, set = new Set(), isimler = new Map(), bitis = Math.floor((Date.now() + dk * 60000) / 1000); db.sonOdul = odul;
   const sart = (gRol ? 'Rol: ' + gRol + ' ' : '') + (gDavet > 0 ? 'Min. ' + gDavet + ' Davet' : '') || 'Herkes katılabilir.', sans = (r1 ? '\n🍀 Şans Rolü 1 (2x): ' + r1 : '') + (r2 ? '\n🍀 Şans Rolü 2 (3x): ' + r2 : '');
+  db.aktifCekilis = { aktif: true, ad, odul, bitis, katilanlar: new Array(), kazanan: null };
   const btnK = new ButtonBuilder().setCustomId('gw_join').setLabel('🎉 0').setStyle(ButtonStyle.Primary), btnL = new ButtonBuilder().setCustomId('gw_list').setLabel('👥 Katılımcılar').setStyle(ButtonStyle.Secondary), row = new ActionRowBuilder().addComponents(btnK, btnL);
   const msg = await i.reply({ embeds: new Array(new EmbedBuilder().setColor('#38bdf8').setTitle('🎉 Çekiliş Başladı').setDescription('Çekiliş Adı: ' + ad + '\nÖdül: ' + odul + '\nKatılım Şartı: ' + sart + sans + '\nBitiş: <t:' + bitis + ':F> (<t:' + bitis + ':R>)\nBaşlatan: ' + i.user)), components: new Array(row), fetchReply: true });
   const col = msg.createMessageComponentCollector({ time: dk * 60000 });
@@ -22,11 +23,12 @@ async function handleCekilis(i, db) {
     if (gRol && !b.member.roles.cache.has(gRol.id)) return b.reply({ content: '❌ Katılmak için ' + gRol + ' rolü gerekli!', ephemeral: true });
     if (gDavet > 0 && (db.userInvites.get(b.user.id) || 0) < gDavet) return b.reply({ content: '❌ En az ' + gDavet + ' davet gerekli!', ephemeral: true });
     if (set.has(b.user.id)) return b.reply({ content: 'Zaten katıldın!', ephemeral: true });
-    set.add(b.user.id); btnK.setLabel('🎉 ' + set.size); await b.update({ components: new Array(row) });
+    set.add(b.user.id); isimler.set(b.user.id, b.user.username); db.aktifCekilis.katilanlar = Array.from(isimler.values()); btnK.setLabel('🎉 ' + set.size); await b.update({ components: new Array(row) });
   });
   col.on('end', () => {
     const havuz = new Array(); for (const uid of set) { havuz.push(uid); const mem = i.guild.members.cache.get(uid); if (mem && r1 && mem.roles.cache.has(r1.id)) havuz.push(uid); if (mem && r2 && mem.roles.cache.has(r2.id)) { havuz.push(uid); havuz.push(uid); } }
-    db.sonHavuz = havuz; const win = havuz.length ? '<@' + havuz[Math.floor(Math.random() * havuz.length)] + '>' : 'Katılım olmadı'; btnK.setDisabled(true);
+    db.sonHavuz = havuz; const winId = havuz.length ? havuz[Math.floor(Math.random() * havuz.length)] : null; const win = winId ? '<@' + winId + '>' : 'Katılım olmadı'; btnK.setDisabled(true);
+    db.aktifCekilis = { aktif: false, ad, odul, bitis, katilanlar: Array.from(isimler.values()), kazanan: winId ? isimler.get(winId) : 'Katılım olmadı' };
     msg.edit({ content: havuz.length ? '🎊 Tebrikler ' + win + '! ' + odul + ' kazandın!' : '❌ Katılım olmadı.', embeds: new Array(new EmbedBuilder().setColor('#22c55e').setTitle('🎊 Çekiliş Bitti').setDescription('Çekiliş Adı: ' + ad + '\nÖdül: ' + odul + '\nKatılım Şartı: ' + sart + '\nBitiş: <t:' + bitis + ':F>\nKazanan: ' + win)), components: new Array(new ActionRowBuilder().addComponents(btnK, btnL)) });
   });
 }
