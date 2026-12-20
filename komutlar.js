@@ -3,7 +3,13 @@ const { SlashCommandBuilder, PermissionFlagsBits } = require('discord.js');
 module.exports = [
   new SlashCommandBuilder().setName('yardım').setDescription('Komutları gösterir'),
   new SlashCommandBuilder().setName('sunucuistatistik').setDescription('Detaylı sunucu bilgileri'),
+  new SlashCommandBuilder().setName('seviye').setDescription('Seviye ve XP bilgini gösterir').addUserOption(o => o.setName('kullanici').setDescription('Üye')),
+  new SlashCommandBuilder().setName('liderlik').setDescription('En yüksek seviyeli ilk 10 üyeyi gösterir'),
   new SlashCommandBuilder().setName('davet').setDescription('Davet sayın ve linkler').addUserOption(o => o.setName('kullanici').setDescription('Üye')),
+  new SlashCommandBuilder().setName('davet-liderlik').setDescription('En çok davet yapan ilk 10 üyeyi gösterir'),
+  new SlashCommandBuilder().setName('otorol-ayarla').setDescription('Yeni gelenlere otomatik rol verir').addRoleOption(o => o.setName('rol').setDescription('Verilecek rol').setRequired(true)).setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
+  new SlashCommandBuilder().setName('davet-odul-ayarla').setDescription('Belirli davete ulaşana otomatik rol verir').addIntegerOption(o => o.setName('davet-sayisi').setDescription('Kaç davette verilsin?').setRequired(true)).addRoleOption(o => o.setName('rol').setDescription('Ödül rolü').setRequired(true)).setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
+  new SlashCommandBuilder().setName('seviye-rol-ayarla').setDescription('Belirli seviyeye ulaşana otomatik rol verir').addIntegerOption(o => o.setName('seviye').setDescription('Kaçıncı seviyede verilsin?').setRequired(true)).addRoleOption(o => o.setName('rol').setDescription('Ödül rolü').setRequired(true)).setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
   new SlashCommandBuilder().setName('davet-log-ayarla').setDescription('Davet log kanalı').addChannelOption(o => o.setName('kanal').setDescription('Kanal').setRequired(true)).setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
   new SlashCommandBuilder().setName('ticket-log-ayarla').setDescription('Ticket log kanalı').addChannelOption(o => o.setName('kanal').setDescription('Kanal').setRequired(true)).setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
   new SlashCommandBuilder().setName('giriscikisayarla').setDescription('Giriş ve çıkış kanallarını ayarlar').addChannelOption(o => o.setName('giris').setDescription('Giriş kanalı').setRequired(true)).addChannelOption(o => o.setName('cikis').setDescription('Çıkış kanalı').setRequired(true)).setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
