@@ -1,9 +1,10 @@
 const gecmis = new Map();
+const opt = { allowedMentions: { repliedUser: false } };
 
 module.exports = async function askMache(m) {
   const soru = m.content.slice(6).trim();
-  if (!soru) return m.reply('Efendim? Benimle konuşmak için `!mache` yazıp yanına mesajını ekle!');
-  if (!process.env.GEMINI_API_KEY) return m.reply('⚠️ Render paneline `GEMINI_API_KEY` eklenmemiş!');
+  if (!soru) return m.reply({ content: 'Efendim? Benimle konuşmak için `!mache` yazıp yanına mesajını ekle!', ...opt });
+  if (!process.env.GEMINI_API_KEY) return m.reply({ content: '⚠️ Render paneline `GEMINI_API_KEY` eklenmemiş!', ...opt });
   await m.channel.sendTyping();
   try {
     const isim = (m.member && m.member.displayName) || m.author.globalName || m.author.username;
@@ -21,12 +22,12 @@ module.exports = async function askMache(m) {
       })
     });
     const d = await r.json();
-    if (d.error) return m.reply('⚠️ API Hatası: ' + d.error.message);
+    if (d.error) return m.reply({ content: '⚠️ API Hatası: ' + d.error.message, ...opt });
     const cevap = d.candidates?.[0]?.content?.parts?.[0]?.text || 'Şu an kafam biraz karıştı, tekrar sorar mısın?';
     h.push({ role: 'model', parts: [{ text: cevap }] });
     gecmis.set(m.channel.id, h);
-    return m.reply(cevap.slice(0, 1950));
+    return m.reply({ content: cevap.slice(0, 1950), ...opt });
   } catch (e) {
-    return m.reply('⚠️ Bağlantı Hatası: ' + e.message);
+    return m.reply({ content: '⚠️ Bağlantı Hatası: ' + e.message, ...opt });
   }
 };
