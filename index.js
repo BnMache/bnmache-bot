@@ -42,4 +42,5 @@ client.on('interactionCreate', async i => {
   if (c === 'kilit-aç') { await i.channel.permissionOverwrites.edit(i.guild.id, { SendMessages: true }); return i.reply('🔓 Açıldı.'); }
   if (c === 'yasakla') { const u = i.options.getUser('kullanici'); await i.guild.members.ban(u.id); return i.reply('🔨 **' + u.tag + '** yasaklandı.'); }
 });
+
 client.login(process.env.TOKEN);
