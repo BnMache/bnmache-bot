@@ -1,32 +1,10 @@
-const { Client, GatewayIntentBits, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder, REST, Routes, SlashCommandBuilder, PermissionFlagsBits, ChannelType } = require('discord.js');
+const { Client, GatewayIntentBits, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder, REST, Routes, PermissionFlagsBits, ChannelType } = require('discord.js');
+const commands = require('./komutlar');
 const express = require('express');
 const app = express(); app.get('/', (req, res) => res.send('Aktif!')); app.listen(process.env.PORT || 3000);
 const client = new Client({ intents: new Array(GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildVoiceStates, GatewayIntentBits.GuildInvites) });
 const db = { giris: null, cikis: null, tik: null, davetLog: null, ticketLog: null, msgTotal: 0, msgDay: 0, voiceMins: 0, voiceDay: 0, voiceJoin: new Map(), invites: new Map(), userInvites: new Map(), sonHavuz: new Array(), sonOdul: '' };
 const SITE = 'https://bnmachedc' + '.netlify.app', KICK = 'https://kick.com' + '/bnmache', IP = 'oyna.' + 'chickennw.com';
-
-const commands = new Array(
-  new SlashCommandBuilder().setName('yardım').setDescription('Komutlar'),
-  new SlashCommandBuilder().setName('sunucuistatistik').setDescription('Sunucu bilgileri'),
-  new SlashCommandBuilder().setName('davet').setDescription('Davet sayın').addUserOption(o => o.setName('kullanici').setDescription('Üye')),
-  new SlashCommandBuilder().setName('davet-log-ayarla').setDescription('Davet log').addChannelOption(o => o.setName('kanal').setDescription('Kanal').setRequired(true)).setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
-  new SlashCommandBuilder().setName('ticket-log-ayarla').setDescription('Ticket log').addChannelOption(o => o.setName('kanal').setDescription('Kanal').setRequired(true)).setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
-  new SlashCommandBuilder().setName('giris-ayarla').setDescription('Giriş kanalı').addChannelOption(o => o.setName('kanal').setDescription('Kanal').setRequired(true)).setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
-  new SlashCommandBuilder().setName('cikis-ayarla').setDescription('Çıkış kanalı').addChannelOption(o => o.setName('kanal').setDescription('Kanal').setRequired(true)).setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
-  new SlashCommandBuilder().setName('tikcarpi').setDescription('Oylama kanalı').addChannelOption(o => o.setName('kanal').setDescription('Kanal').setRequired(true)).setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
-  new SlashCommandBuilder().setName('çekiliş').setDescription('Çekiliş başlatır').addStringOption(o => o.setName('ad').setDescription('Ad').setRequired(true)).addStringOption(o => o.setName('odul').setDescription('Ödül').setRequired(true)).addIntegerOption(o => o.setName('dakika').setDescription('Süre').setRequired(true)).addRoleOption(o => o.setName('sans-rol-1').setDescription('2x Rol')).addRoleOption(o => o.setName('sans-rol-2').setDescription('3x Rol')).addRoleOption(o => o.setName('gerekli-rol').setDescription('Zorunlu Rol')).addIntegerOption(o => o.setName('gerekli-davet').setDescription('Min Davet')).setDefaultMemberPermissions(PermissionFlagsBits.ManageEvents),
-  new SlashCommandBuilder().setName('reroll').setDescription('Yeniden seçer').setDefaultMemberPermissions(PermissionFlagsBits.ManageEvents),
-  new SlashCommandBuilder().setName('drop').setDescription('Hızlı ödül').addStringOption(o => o.setName('odul').setDescription('Ödül').setRequired(true)).setDefaultMemberPermissions(PermissionFlagsBits.ManageEvents),
-  new SlashCommandBuilder().setName('çark').setDescription('Çark çevirir').addStringOption(o => o.setName('secenekler').setDescription('Virgülle ayır').setRequired(true)),
-  new SlashCommandBuilder().setName('ticket').setDescription('Ticket kurar').setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
-  new SlashCommandBuilder().setName('ticket-ekle').setDescription('Ticketa üye ekler').addUserOption(o => o.setName('kullanici').setDescription('Üye').setRequired(true)),
-  new SlashCommandBuilder().setName('ticket-çıkar').setDescription('Tickettan üye çıkarır').addUserOption(o => o.setName('kullanici').setDescription('Üye').setRequired(true)),
-  new SlashCommandBuilder().setName('kick-yayin').setDescription('Yayın duyurusu').addStringOption(o => o.setName('baslik').setDescription('Başlık').setRequired(true)).setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages),
-  new SlashCommandBuilder().setName('temizle').setDescription('Mesaj siler').addIntegerOption(o => o.setName('sayi').setDescription('Sayı').setRequired(true)).setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages),
-  new SlashCommandBuilder().setName('kilit').setDescription('Kanalı kilitler').setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels),
-  new SlashCommandBuilder().setName('kilit-aç').setDescription('Kilidi açar').setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels),
-  new SlashCommandBuilder().setName('yasakla').setDescription('Üyeyi banlar').addUserOption(o => o.setName('kullanici').setDescription('Üye').setRequired(true)).setDefaultMemberPermissions(PermissionFlagsBits.BanMembers)
-);
 
 client.once('ready', async () => { console.log(client.user.tag + ' aktif!'); client.user.setActivity(IP); const rest = new REST({ version: '10' }).setToken(process.env.TOKEN); await rest.put(Routes.applicationCommands(client.user.id), { body: commands }); for (const g of client.guilds.cache.values()) { const invs = await g.invites.fetch().catch(() => null); if (invs) db.invites.set(g.id, new Map(invs.map(x => new Array(x.code, x.uses)))); } });
 client.on('inviteCreate', inv => { const m = db.invites.get(inv.guild.id) || new Map(); m.set(inv.code, inv.uses); db.invites.set(inv.guild.id, m); });
@@ -36,13 +14,24 @@ client.on('guildMemberAdd', async m => { const ch = db.giris && m.guild.channels
 client.on('guildMemberRemove', m => { const ch = db.cikis && m.guild.channels.cache.get(db.cikis); if (ch) ch.send({ embeds: new Array(new EmbedBuilder().setColor('#ef4444').setAuthor({ name: 'SUNUCUMUZDAN AYRILDI!', iconURL: m.guild.iconURL({ dynamic: true }) }).setThumbnail(m.user.displayAvatarURL({ dynamic: true, size: 256 })).setTitle(m.user.username).setDescription('📤 ' + m.user.tag + ' ayrıldı.\n👥 Kalan Üye: #' + m.guild.memberCount).setTimestamp()) }); });
 
 async function openTicket(i, tur) {
-  const existing = i.guild.channels.cache.find(c => c.topic === 'ticket-' + i.user.id); if (existing) return i.reply({ content: '❌ Açık talebin var: ' + existing, ephemeral: true });
+  const existing = i.guild.channels.cache.find(c => c.topic === 'ticket-' + i.user.id); if (existing) return i.reply({ content: '❌ Zaten açık bir talebin var: ' + existing, ephemeral: true });
   const ch = await i.guild.channels.create({ name: 'ticket-' + i.user.username.toLowerCase().replace(/[^a-z0-9]/g, ''), type: ChannelType.GuildText, topic: 'ticket-' + i.user.id, permissionOverwrites: new Array({ id: i.guild.id, deny: new Array(PermissionFlagsBits.ViewChannel) }, { id: i.user.id, allow: new Array(PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages) }) });
   const row = new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('ticket_kapat').setLabel('🔒 Talebi Kapat').setStyle(ButtonStyle.Danger));
-  await ch.send({ content: '' + i.user, embeds: new Array(new EmbedBuilder().setColor('#5865F2').setTitle('🎫 ' + tur).setDescription('Merhaba ' + i.user + ', talebin açıldı!')), components: new Array(row) });
+  await ch.send({ content: '' + i.user, embeds: new Array(new EmbedBuilder().setColor('#5865F2').setTitle('🎫 ' + tur).setDescription('Merhaba ' + i.user + ', talebin açıldı! Yetkililer ilgilenecektir.')), components: new Array(row) });
   const tLog = db.ticketLog && i.guild.channels.cache.get(db.ticketLog); if (tLog) tLog.send({ embeds: new Array(new EmbedBuilder().setColor('#38bdf8').setTitle('🎫 Ticket Açıldı').setDescription('👤 Açan: ' + i.user + '\n📂 Tür: ' + tur + '\n📍 Kanal: ' + ch).setTimestamp()) });
-  return i.reply({ content: '✅ Açıldı: ' + ch, ephemeral: true });
+  return i.reply({ content: '✅ Talebin açıldı: ' + ch, ephemeral: true });
 }
 
 client.on('interactionCreate', async i => {
   if (i.isStringSelectMenu() && i.customId === 'ticket_menu') return openTicket(i, i.values[0]);
+  if (i.isButton()) { if (i.customId === 'ticket_ac') return openTicket(i, 'Genel Destek'); if (i.customId === 'ticket_kapat') { const tLog = db.ticketLog && i.guild.channels.cache.get(db.ticketLog); if (tLog) tLog.send({ embeds: new Array(new EmbedBuilder().setColor('#ef4444').setTitle('🔒 Ticket Kapatıldı').setDescription('📍 Kanal: ' + i.channel.name + '\n🛡️ Kapatan: ' + i.user).setTimestamp()) }); await i.reply('🔒 Kapatılıyor...'); return setTimeout(() => i.channel.delete().catch(() => {}), 3000); } return; }
+  if (!i.isChatInputCommand()) return;
+  const c = i.commandName;
+  if (c === 'yardım') return i.reply({ content: 'Komutlar: /çekiliş, /reroll, /drop, /çark, /ticket, /ticket-ekle, /ticket-çıkar, /ticket-log-ayarla, /davet, /davet-log-ayarla, /sunucuistatistik, /giris-ayarla, /cikis-ayarla, /tikcarpi, /kick-yayin, /temizle, /kilit, /kilit-aç, /yasakla', ephemeral: true });
+  if (c === 'davet') { const u = i.options.getUser('kullanici') || i.user; return i.reply('📨 ' + u.username + ' Davet Sayısı: ' + (db.userInvites.get(u.id) || 0) + '\n🌐 Site: ' + SITE + '\n🎮 IP: ' + IP); }
+  if (c === 'davet-log-ayarla') { db.davetLog = i.options.getChannel('kanal').id; return i.reply('✅ Davet log ayarlandı.'); }
+  if (c === 'ticket-log-ayarla') { db.ticketLog = i.options.getChannel('kanal').id; return i.reply('✅ Ticket log ayarlandı.'); }
+  if (c === 'sunucuistatistik') { const g = i.guild, chs = g.channels.cache, yazi = chs.filter(x => x.type === ChannelType.GuildText).size, ses = chs.filter(x => x.type === ChannelType.GuildVoice).size, kat = chs.filter(x => x.type === ChannelType.GuildCategory).size; return i.reply({ embeds: new Array(new EmbedBuilder().setColor('#2b2d31').setTitle(g.name + ' | Sunucu Bilgileri').setThumbnail(g.iconURL({ dynamic: true })).setDescription('👑 Sunucu Sahibi\n<@' + g.ownerId + '>\n\n🆔 Sunucu ID\n' + g.id + '\n\n📅 Oluşturulma Tarihi\n<t:' + Math.floor(g.createdTimestamp / 1000) + ':F>\n\n📁 Kanal Sayısı [' + chs.size + ']\n' + yazi + ' Yazı | ' + ses + ' Ses | ' + kat + ' Kategori\n\n👥 Üye Sayısı\n' + g.memberCount + '\n\n🎉 Rol Sayısı\n' + g.roles.cache.size + '\n\n💎 Boost sayısı\n' + (g.premiumSubscriptionCount || 0) + '\n\n💬 Toplam Mesaj Sayısı\n📅 Son 1 gün: ' + db.msgDay + '\n📊 Toplam: ' + db.msgTotal + '\n\n🔊 Toplam Ses Aktivitesi\n📅 Son 1 gün: ' + db.voiceDay + 'd\n📊 Toplam: ' + db.voiceMins + 'd').setTimestamp()) }); }
+  if (c === 'giris-ayarla') { db.giris = i.options.getChannel('kanal').id; return i.reply('✅ Giriş kanalı ayarlandı.'); }
+  if (c === 'cikis-ayarla') { db.cikis = i.options.getChannel('kanal').id; return i.reply('✅ Çıkış kanalı ayarlandı.'); }
+  if (c === 'tikcarpi') { db.tik = i.options.getChannel('kanal').id; return i.reply('✅ Oylama kanalı ayarlandı.'); }
