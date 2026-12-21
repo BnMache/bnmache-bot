@@ -6,7 +6,6 @@ const askMache = require('./ai');
 const express = require('express');
 const app = express(); app.get('/', (req, res) => res.send('Aktif!')); app.listen(process.env.PORT || 3000);
 setInterval(() => fetch('https://bnmache-bot' + '.onrender.com').catch(() => {}), 240000);
-
 process.on('unhandledRejection', e => console.error(e));
 process.on('uncaughtException', e => console.error(e));
 
