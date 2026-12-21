@@ -2,10 +2,10 @@ const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('
 const { saveCloudDB } = require('./hafiza');
 
 async function uretRastgeleSoru() {
-  const konular = ['Dünya Tarihi', 'Astronomi ve Uzay', 'Coğrafya', 'Bilim ve Fizik', 'Edebiyat', 'Oyun Dünyası', 'Biyoloji', 'Mitoloji', 'Teknoloji'];
+  const konular = ['Dünya Tarihi', 'Astronomi', 'Coğrafya', 'Bilim ve Fizik', 'Edebiyat', 'Oyun Dünyası', 'Biyoloji', 'Mitoloji', 'Teknoloji'];
   const konu = konular[Math.floor(Math.random() * konular.length)];
-  const modeller = ['gemini-3.5-flash-lite', 'gemini-3-flash', 'gemini-2.5-flash'];
-  const istem = 'Konu: ' + konu + '. Türkçe, zor ve tamamen özgün 1 adet bilgi yarışması sorusu üret. Sadece saf JSON döndür: {"s":"soru","a":["şık1","şık2","şık3","şık4"],"d":0}';
+  const modeller = ['gemini-3.5-flash-lite', 'gemini-2.5-flash'];
+  const istem = 'Konu: ' + konu + '. Türkçe, zor ve özgün 1 adet bilgi yarışması sorusu üret. Sadece saf JSON döndür: {"s":"soru","a":["şık1","şık2","şık3","şık4"],"d":0}';
 
   for (const model of modeller) {
     try {
@@ -13,7 +13,8 @@ async function uretRastgeleSoru() {
       const r = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ contents: [{ parts: [{ text: istem }] }] })
+        body: JSON.stringify({ contents: [{ parts: [{ text: istem }] }] }),
+        signal: AbortSignal.timeout(3500)
       });
       const data = await r.json();
       const raw = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
@@ -25,7 +26,7 @@ async function uretRastgeleSoru() {
     } catch (e) {}
   }
 
-  const otdb = await (await fetch(['https://opentdb', 'com/api', 'php?amount=1&difficulty=hard&type=multiple'].join('.'))).json();
+  const otdb = await (await fetch(['https://opentdb', 'com/api', 'php?amount=1&difficulty=hard&type=multiple'].join('.'), { signal: AbortSignal.timeout(3000) })).json();
   const item = otdb.results[0];
   const decode = t => t.replace(/&quot;/g, '"').replace(/&#039;/g, "'").replace(/&amp;/g, '&');
   const siklar = [...item.incorrect_answers.map(decode)];
