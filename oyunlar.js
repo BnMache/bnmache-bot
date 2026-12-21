@@ -1,18 +1,22 @@
 const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 const { saveCloudDB } = require('./hafiza');
 
-const sorular = [
-  { s: 'Osmanlı Devleti’nde ilk resmi gazete olan Takvim-i Vekayi hangi padişah döneminde çıkarılmıştır?', a: ['III. Selim', 'II. Mahmud', 'Abdülmecid', 'II. Abdülhamid'], d: 1 },
-  { s: 'Dünya üzerinde kendi uydusuna sahip olan ilk ve tek cüce gezegen Plüton’un en büyük uydusunun adı nedir?', a: ['Titan', 'Europa', 'Charon', 'Ganymede'], d: 2 },
-  { s: 'Periyodik tabloda atom numarası 79 olan ve "Au" simgesiyle gösterilen element hangisidir?', a: ['Gümüş', 'Platin', 'Altın', 'Cıva'], d: 2 },
-  { s: 'İstiklal Marşı’nın bestecisi Osman Zeki Üngör’den önceki ilk bestesini kim yapmıştır?', a: ['Ali Rıfat Çağatay', 'Cemal Reşit Rey', 'Ahmet Adnan Saygun', 'İsmail Zühtü'], d: 0 },
-  { s: 'Yüzölçümü bakımından dünyanın en büyük gölü olan Hazar Denizi’ne kıyısı OLMAYAN ülke hangisidir?', a: ['Kazakistan', 'Türkmenistan', 'Özbekistan', 'Azerbaycan'], d: 2 },
-  { s: 'Nobel Edebiyat Ödülü’nü reddeden ilk yazar kimdir?', a: ['Albert Camus', 'Jean-Paul Sartre', 'Ernest Hemingway', 'Samuel Beckett'], d: 1 },
-  { s: 'İnsan vücudundaki en küçük kemik olan "Üzengi" kemiği hangi organımızda bulunur?', a: ['Burun', 'El Bileği', 'Orta Kulak', 'Ayak Parmağı'], d: 2 },
-  { s: 'Minecraft tarihinde "Far Lands" (Uzak Diyarlar) hatası hangi sürümden itibaren tamamen kaldırılmıştır?', a: ['Beta 1.8', 'Release 1.0', 'Beta 1.7.3', 'Release 1.2.5'], d: 0 },
-  { s: 'Fatih Sultan Mehmet’in İstanbul’u fethettiği 1453 yılında Bizans İmparatoru kimdi?', a: ['VIII. İoannis', 'XI. Konstantinos', 'II. Manuel', 'XIV. İoannis'], d: 1 },
-  { s: 'Işığın boşluktaki hızı saniyede yaklaşık kaç kilometredir?', a: ['150.000 km', '300.000 km', '450.000 km', '600.000 km'], d: 1 }
-];
+async function uretRastgeleSoru() {
+  const konular = ['Dünya Tarihi', 'Astronomi ve Uzay', 'Coğrafya', 'Bilim ve Fizik', 'Edebiyat ve Sanat', 'Oyun Tarihi', 'Biyoloji', 'Mitoloji', 'Teknoloji'];
+  const secilenKonu = konular[Math.floor(Math.random() * konular.length)];
+  const endpoint = ['https://generativelanguage', 'googleapis', 'com/v1beta/models/gemini-2.5-flash:generateContent?key='].join('.');
+  const r = await fetch(endpoint + process.env.GEMINI_API_KEY, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contents: [{ parts: [{ text: 'Konu: ' + secilenKonu + '. Türkçe, çok zor ve tamamen özgün 1 adet bilgi yarışması sorusu üret. Sadece şu JSON formatında yanıt ver, başka hiçbir yazı yazma: {"s":"soru metni","a":["şık1","şık2","şık3","şık4"],"d":0} (d doğru şıkkın 0-3 arası indeksidir ve şıklar kısa olsun).' }] }]
+    })
+  });
+  const data = await r.json();
+  const raw = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+  const temiz = raw.replace(/```json|```/g, '').trim();
+  return JSON.parse(temiz);
+}
 
 async function handleGamesMsg(m, db) {
   if (!db.oyun) db.oyun = { bomCh: null, bomSayi: 1, bomSon: null, kelCh: null, kelSon: '', kelSonUser: null, kelKullanilan: [], sayCh: null, sayNo: 1, saySon: null };
@@ -60,9 +64,14 @@ async function handleGamesCmd(i, db) {
   if (c === 'yazı-tura') { await i.reply('🪙 Para atıldı... Sonuç: **' + (Math.random() < 0.5 ? 'YAZI' : 'TURA') + '**!'); return true; }
   if (c === '8top') { const cevaplar = ['Kesinlikle evet! 🎱', 'Büyük ihtimalle evet.', 'Şu an belirsiz, tekrar sor.', 'Hiç sanmıyorum... ❌', 'Kesinlikle hayır!']; await i.reply('🎱 **Soru:** ' + i.options.getString('soru') + '\n🔮 **Cevap:** ' + cevaplar[Math.floor(Math.random() * cevaplar.length)]); return true; }
   if (c === 'trivia') {
-    const q = sorular[Math.floor(Math.random() * sorular.length)];
-    const row = new ActionRowBuilder().addComponents(q.a.map((sec, idx) => new ButtonBuilder().setCustomId('trv_' + idx + '_' + q.d).setLabel(sec).setStyle(ButtonStyle.Primary)));
-    await i.reply({ embeds: [new EmbedBuilder().setColor('#f59e0b').setTitle('🧠 ZORLU BİLGİ YARIŞMASI • ÖDÜL: 5M 💰').setDescription('**Soru:** ' + q.s + '\n\n*İlk doğru cevaba basan 5M ödülü kapar!*')], components: [row] });
+    await i.deferReply();
+    try {
+      const q = await uretRastgeleSoru();
+      const row = new ActionRowBuilder().addComponents(q.a.slice(0, 4).map((sec, idx) => new ButtonBuilder().setCustomId('trv_' + idx + '_' + q.d).setLabel(String(sec).slice(0, 80)).setStyle(ButtonStyle.Primary)));
+      await i.editReply({ embeds: [new EmbedBuilder().setColor('#f59e0b').setTitle('🧠 RASTGELE ZORLU TRIVIA • ÖDÜL: 5M 💰').setDescription('**Soru:** ' + q.s + '\n\n*İlk doğru cevaba basan 5M ödülü kapar!*')], components: [row] });
+    } catch (e) {
+      await i.editReply('⚠️ Soru üretilirken anlık yoğunluk oluştu, tekrar `/trivia` yaz!');
+    }
     return true;
   }
   return false;
