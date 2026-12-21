@@ -2,20 +2,36 @@ const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('
 const { saveCloudDB } = require('./hafiza');
 
 async function uretRastgeleSoru() {
-  const konular = ['Dünya Tarihi', 'Astronomi ve Uzay', 'Coğrafya', 'Bilim ve Fizik', 'Edebiyat ve Sanat', 'Oyun Tarihi', 'Biyoloji', 'Mitoloji', 'Teknoloji'];
-  const secilenKonu = konular[Math.floor(Math.random() * konular.length)];
-  const endpoint = ['https://generativelanguage', 'googleapis', 'com/v1beta/models/gemini-2.5-flash:generateContent?key='].join('.');
-  const r = await fetch(endpoint + process.env.GEMINI_API_KEY, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: 'Konu: ' + secilenKonu + '. Türkçe, çok zor ve tamamen özgün 1 adet bilgi yarışması sorusu üret. Sadece şu JSON formatında yanıt ver, başka hiçbir yazı yazma: {"s":"soru metni","a":["şık1","şık2","şık3","şık4"],"d":0} (d doğru şıkkın 0-3 arası indeksidir ve şıklar kısa olsun).' }] }]
-    })
-  });
-  const data = await r.json();
-  const raw = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
-  const temiz = raw.replace(/```json|```/g, '').trim();
-  return JSON.parse(temiz);
+  const konular = ['Dünya Tarihi', 'Astronomi ve Uzay', 'Coğrafya', 'Bilim ve Fizik', 'Edebiyat', 'Oyun Dünyası', 'Biyoloji', 'Mitoloji', 'Teknoloji'];
+  const konu = konular[Math.floor(Math.random() * konular.length)];
+  const modeller = ['gemini-3.5-flash-lite', 'gemini-3-flash', 'gemini-2.5-flash'];
+  const istem = 'Konu: ' + konu + '. Türkçe, zor ve tamamen özgün 1 adet bilgi yarışması sorusu üret. Sadece saf JSON döndür: {"s":"soru","a":["şık1","şık2","şık3","şık4"],"d":0}';
+
+  for (const model of modeller) {
+    try {
+      const url = ['https://generativelanguage', 'googleapis', 'com/v1beta/models/' + model + ':generateContent?key='].join('.') + process.env.GEMINI_API_KEY;
+      const r = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contents: [{ parts: [{ text: istem }] }] })
+      });
+      const data = await r.json();
+      const raw = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      const eslesme = raw.match(/\{[\s\S]*\}/);
+      if (eslesme) {
+        const obj = JSON.parse(eslesme[0]);
+        if (obj.s && Array.isArray(obj.a) && obj.a.length >= 4) return obj;
+      }
+    } catch (e) {}
+  }
+
+  const otdb = await (await fetch(['https://opentdb', 'com/api', 'php?amount=1&difficulty=hard&type=multiple'].join('.'))).json();
+  const item = otdb.results[0];
+  const decode = t => t.replace(/&quot;/g, '"').replace(/&#039;/g, "'").replace(/&amp;/g, '&');
+  const siklar = [...item.incorrect_answers.map(decode)];
+  const dogruIdx = Math.floor(Math.random() * 4);
+  siklar.splice(dogruIdx, 0, decode(item.correct_answer));
+  return { s: decode(item.question), a: siklar, d: dogruIdx };
 }
 
 async function handleGamesMsg(m, db) {
@@ -70,7 +86,7 @@ async function handleGamesCmd(i, db) {
       const row = new ActionRowBuilder().addComponents(q.a.slice(0, 4).map((sec, idx) => new ButtonBuilder().setCustomId('trv_' + idx + '_' + q.d).setLabel(String(sec).slice(0, 80)).setStyle(ButtonStyle.Primary)));
       await i.editReply({ embeds: [new EmbedBuilder().setColor('#f59e0b').setTitle('🧠 RASTGELE ZORLU TRIVIA • ÖDÜL: 5M 💰').setDescription('**Soru:** ' + q.s + '\n\n*İlk doğru cevaba basan 5M ödülü kapar!*')], components: [row] });
     } catch (e) {
-      await i.editReply('⚠️ Soru üretilirken anlık yoğunluk oluştu, tekrar `/trivia` yaz!');
+      await i.editReply('⚠️ Bağlantı gecikti, tekrar `/trivia` yaz!');
     }
     return true;
   }
