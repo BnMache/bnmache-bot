@@ -1,19 +1,19 @@
-const { joinVoiceChannel, createAudioPlayer, createAudioResource, AudioPlayerStatus, NoSubscriberBehavior, getVoiceConnection } = require('@discordjs/voice');
+const { joinVoiceChannel, createAudioPlayer, createAudioResource, AudioPlayerStatus, NoSubscriberBehavior, getVoiceConnection, StreamType } = require('@discordjs/voice');
+const ffmpegPath = require('ffmpeg-static');
+if (ffmpegPath) process.env.FFMPEG_PATH = ffmpegPath;
 
 const istasyonlar = {
-  lofi: { ad: '🎧 Lo-Fi Chill Beats 7/24', url: 'https://streamafrica.net' },
-  oyun: { ad: '🎮 Gaming & Synthwave 7/24', url: 'https://nightride.fm' },
-  pop: { ad: '🔥 Hit Pop & Enerji 7/24', url: 'https://reyfm.de' },
-  turkce: { ad: '🇹🇷 Türkçe Slow & Akustik', url: 'https://turkfm.com.tr' }
+  lofi: { ad: '🎧 Lo-Fi Chill Beats 7/24', url: ['https://streams', 'ilovemusic', 'de/iloveradio17', 'mp3'].join('.') },
+  oyun: { ad: '🎮 Gaming & Bass 7/24', url: ['https://streams', 'ilovemusic', 'de/iloveradio2', 'mp3'].join('.') },
+  pop: { ad: '🔥 Hit Pop & Enerji 7/24', url: ['https://streams', 'ilovemusic', 'de/iloveradio1', 'mp3'].join('.') },
+  turkce: { ad: '🇹🇷 Türkçe Hit & Slow', url: ['https://playerservices', 'streamtheworld', 'com/api/livestream-redirect/JOY_TURK_AKUSTIK', 'mp3'].join('.') }
 };
 
 let aktifKanal = null;
-let aktifTur = null;
 
 function calistir(guild, channel, tur) {
   const secim = istasyonlar[tur] || istasyonlar.lofi;
   aktifKanal = channel.id;
-  aktifTur = tur;
 
   const conn = joinVoiceChannel({
     channelId: channel.id,
@@ -24,7 +24,7 @@ function calistir(guild, channel, tur) {
 
   const player = createAudioPlayer({ behaviors: { noSubscriber: NoSubscriberBehavior.Play } });
   const baslatAkis = () => {
-    const res = createAudioResource(secim.url, { inlineVolume: false });
+    const res = createAudioResource(secim.url, { inputType: StreamType.Arbitrary, inlineVolume: false });
     player.play(res);
   };
 
@@ -34,7 +34,8 @@ function calistir(guild, channel, tur) {
   player.on(AudioPlayerStatus.Idle, () => {
     if (aktifKanal) baslatAkis();
   });
-  player.on('error', () => {
+  player.on('error', err => {
+    console.error('Radyo Hatası:', err.message);
     if (aktifKanal) setTimeout(baslatAkis, 3000);
   });
 
@@ -45,7 +46,10 @@ async function handleRadyoCmd(i) {
   const c = i.commandName;
   if (c === 'radyo') {
     const sesCh = i.member?.voice?.channel;
-    if (!sesCh) return i.reply({ content: '❌ Önce bir **ses kanalına** katılmalısın!', ephemeral: true }), true;
+    if (!sesCh) {
+      await i.reply({ content: '❌ Önce bir **ses kanalına** katılmalısın!', ephemeral: true });
+      return true;
+    }
     const tur = i.options.getString('istasyon') || 'lofi';
     await i.deferReply();
     const ad = calistir(i.guild, sesCh, tur);
@@ -54,7 +58,6 @@ async function handleRadyoCmd(i) {
   }
   if (c === 'radyo-dur') {
     aktifKanal = null;
-    aktifTur = null;
     const conn = getVoiceConnection(i.guild.id);
     if (conn) conn.destroy();
     await i.reply('⏹️ Radyo yayını durduruldu ve bot ses kanalından ayrıldı.');
