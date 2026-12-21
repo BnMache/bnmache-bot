@@ -3,11 +3,7 @@ const commands = require('./komutlar');
 const { openTicket, handleCekilis, handleGwButton, checkGiveaways, sendTicketPanel } = require('./ozellikler');
 const { loadCloudDB, saveCloudDB } = require('./hafiza');
 const askMache = require('./ai');
-const express = require('express');
-const app = express(); app.get('/', (req, res) => res.send('Aktif!')); app.listen(process.env.PORT || 3000);
-setInterval(() => fetch('https://bnmache-bot' + '.onrender.com').catch(() => {}), 240000);
-process.on('unhandledRejection', e => console.error(e));
-process.on('uncaughtException', e => console.error(e));
+require('./antibnmache')();
 
 const db = { yedekKanal: null, giris: null, cikis: null, tik: null, davetLog: null, ticketLog: null, ticketSayac: 0, otorol: null, msgTotal: 0, msgDay: 0, voiceMins: 0, voiceDay: 0, voiceJoin: new Map(), invites: new Map(), userInvites: new Map(), sonHavuz: [], sonOdul: '', gwMap: new Map() };
 const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildVoiceStates, GatewayIntentBits.GuildInvites] });
@@ -41,3 +37,6 @@ client.on('interactionCreate', async i => {
   if (c === 'ticket-ekle') { await i.channel.permissionOverwrites.edit(i.options.getUser('kullanici').id, { ViewChannel: true, SendMessages: true }); return i.reply('✅ Eklendi.'); }
   if (c === 'ticket-çıkar') { await i.channel.permissionOverwrites.delete(i.options.getUser('kullanici').id); return i.reply('✅ Çıkarıldı.'); }
   if (c === 'kick-yayin') return i.reply('🟢 **CANLI YAYIN:** ' + i.options.getString('baslik') + '\n🔗 ' + KICK + '\n@everyone');
+  if (c === 'temizle') { await i.channel.bulkDelete(i.options.getInteger('sayi'), true); return i.reply({ content: '🧹 Silindi.', ephemeral: true }); }
+  if (c === 'kilit') { await i.channel.permissionOverwrites.edit(i.guild.id, { SendMessages: false }); return i.reply('🔒 Kilitlendi.'); }
+  if (c === 'kilit-aç') { await i.channel.permissionOverwrites.edit(i.guild.id, { SendMessages: true }); return i.reply('🔓 Açıldı.'); }
