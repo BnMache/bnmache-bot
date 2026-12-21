@@ -1,9 +1,12 @@
-const { SlashCommandBuilder, PermissionFlagsBits } = require('discord.js');
+const { SlashCommandBuilder, PermissionFlagsBits, ChannelType } = require('discord.js');
 
 module.exports = [
   new SlashCommandBuilder().setName('yardım').setDescription('Komutları gösterir'),
   new SlashCommandBuilder().setName('sunucuistatistik').setDescription('Detaylı sunucu bilgileri'),
   new SlashCommandBuilder().setName('davet').setDescription('Davet sayın ve linkler').addUserOption(o => o.setName('kullanici').setDescription('Üye')),
+  new SlashCommandBuilder().setName('gorsel-kanal-ayarla').setDescription('Sadece fotoğraf/video atılabilen kanalı seçer').addChannelOption(o => o.setName('kanal').setDescription('Görsel kanalı').setRequired(true)).setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
+  new SlashCommandBuilder().setName('ozel-oda-ayarla').setDescription('Girene özel ses odası açan kanalı seçer').addChannelOption(o => o.setName('kanal').setDescription('Ses kanalı').addChannelTypes(ChannelType.GuildVoice).setRequired(true)).setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
+  new SlashCommandBuilder().setName('koruma-ayarla').setDescription('Küfür, reklam ve spam korumasını açar/kapatır').addStringOption(o => o.setName('durum').setDescription('Aç veya Kapat').setRequired(true).addChoices({ name: 'Aç', value: 'ac' }, { name: 'Kapat', value: 'kapat' })).setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
   new SlashCommandBuilder().setName('bom-kanal-ayarla').setDescription('BOM oyunu kanalını ayarlar').addChannelOption(o => o.setName('kanal').setDescription('Kanal').setRequired(true)).setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
   new SlashCommandBuilder().setName('kelime-kanal-ayarla').setDescription('Kelime türetme kanalını ayarlar').addChannelOption(o => o.setName('kanal').setDescription('Kanal').setRequired(true)).setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
   new SlashCommandBuilder().setName('sayma-kanal-ayarla').setDescription('Sayı sayma kanalını ayarlar').addChannelOption(o => o.setName('kanal').setDescription('Kanal').setRequired(true)).setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
