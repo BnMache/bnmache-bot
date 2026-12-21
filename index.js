@@ -5,11 +5,12 @@ const { loadCloudDB, saveCloudDB } = require('./hafiza');
 const { applyOtorol, handleOtorolCmd } = require('./otorol');
 const { handleGamesMsg, handleGamesCmd } = require('./oyunlar');
 const askMache = require('./ai');
-require('./antibnmache')();
+
 
 const db = { yedekKanal: null, giris: null, cikis: null, tik: null, davetLog: null, ticketLog: null, ticketSayac: 0, otorol: null, oyun: null, msgTotal: 0, msgDay: 0, voiceMins: 0, voiceDay: 0, voiceJoin: new Map(), invites: new Map(), userInvites: new Map(), sonHavuz: [], sonOdul: '', gwMap: new Map() };
 const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildVoiceStates, GatewayIntentBits.GuildInvites] });
 const SITE = 'https://bnmachedc' + '.netlify.app', KICK = 'https://kick.com' + '/bnmache', IP = 'oyna.' + 'chickennw.com', LT = String.fromCharCode(60);
+require('./antibnmache')(client);
 
 client.once('ready', async () => { console.log(client.user.tag + ' aktif!'); client.user.setActivity(IP); await loadCloudDB(client, db); setInterval(() => checkGiveaways(client, db), 10000); const rest = new REST({ version: '10' }).setToken(process.env.TOKEN); await rest.put(Routes.applicationCommands(client.user.id), { body: commands }); for (const g of client.guilds.cache.values()) { const invs = await g.invites.fetch().catch(() => null); if (invs) db.invites.set(g.id, new Map(invs.map(x => [x.code, x.uses]))); } });
 client.on('inviteCreate', inv => { const m = db.invites.get(inv.guild.id) || new Map(); m.set(inv.code, inv.uses); db.invites.set(inv.guild.id, m); });
