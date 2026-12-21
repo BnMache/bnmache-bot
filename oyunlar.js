@@ -83,15 +83,13 @@ async function handleGamesCmd(i, db) {
     await i.deferReply();
     try {
       const q = await uretRastgeleSoru();
-      const bitis = Math.floor(Date.now() / 1000) + 15;
+      const acilis = Math.floor(Date.now() / 1000) + 15;
       const siklar = q.a.slice(0, 4).map(s => String(s).slice(0, 80));
-      const row = new ActionRowBuilder().addComponents(siklar.map((sec, idx) => new ButtonBuilder().setCustomId('trv_' + idx + '_' + q.d).setLabel(sec).setStyle(ButtonStyle.Primary)));
-      const msg = await i.editReply({ embeds: [new EmbedBuilder().setColor('#f59e0b').setTitle('🧠 RASTGELE ZORLU TRIVIA • ÖDÜL: 5M 💰').setDescription('**Soru:** ' + q.s + '\n\n⏳ **Kalan Süre:** <t:' + bitis + ':R>\n*15 saniye içinde ilk doğru cevaba basan 5M ödülü kapar!*')], components: [row] });
+      const kilitliRow = new ActionRowBuilder().addComponents(siklar.map((sec, idx) => new ButtonBuilder().setCustomId('trv_' + idx + '_' + q.d).setLabel(sec).setStyle(ButtonStyle.Secondary).setDisabled(true)));
+      const acikRow = new ActionRowBuilder().addComponents(siklar.map((sec, idx) => new ButtonBuilder().setCustomId('trv_' + idx + '_' + q.d).setLabel(sec).setStyle(ButtonStyle.Primary).setDisabled(false)));
+      const msg = await i.editReply({ embeds: [new EmbedBuilder().setColor('#f59e0b').setTitle('🧠 RASTGELE ZORLU TRIVIA • ÖDÜL: 5M 💰').setDescription('**Soru:** ' + q.s + '\n\n🔒 **Düşünme Süresi:** Butonlar <t:' + acilis + ':R> açılacak!')], components: [kilitliRow] });
       setTimeout(async () => {
-        const guncel = await i.channel.messages.fetch(msg.id).catch(() => null);
-        if (guncel && guncel.components.length > 0) {
-          await guncel.edit({ content: '⏰ **Süre doldu!** Kimse 15 saniye içinde doğru bilemedi.\n✅ **Doğru Cevap:** **' + siklar[q.d] + '**', components: [] }).catch(() => {});
-        }
+        await msg.edit({ embeds: [new EmbedBuilder().setColor('#22c55e').setTitle('🧠 RASTGELE ZORLU TRIVIA • ÖDÜL: 5M 💰').setDescription('**Soru:** ' + q.s + '\n\n🟢 **ŞIKLAR AÇILDI!** İlk doğru cevaba basan 5M ödülü kapar!')], components: [acikRow] }).catch(() => {});
       }, 15000);
     } catch (e) {
       await i.editReply('⚠️ Bağlantı gecikti, tekrar `/trivia` yaz!');
