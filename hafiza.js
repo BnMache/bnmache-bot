@@ -15,9 +15,8 @@ async function loadCloudDB(client, db) {
         const v = JSON.parse(son.content);
         db.giris = v.giris || null; db.cikis = v.cikis || null; db.tik = v.tik || null;
         db.davetLog = v.davetLog || null; db.ticketLog = v.ticketLog || null; db.ticketSayac = v.ticketSayac || 0;
-        db.otorol = v.otorol || null; db.invReward = v.invReward || null; db.lvlRoles = v.lvlRoles || {};
+        db.otorol = v.otorol || null;
         if (v.userInvites) db.userInvites = new Map(Object.entries(v.userInvites));
-        if (v.xp) db.xp = new Map(Object.entries(v.xp));
         if (v.cekilisler) {
           for (const [msgId, gw] of Object.entries(v.cekilisler)) {
             gw.set = new Set(gw.set || []); gw.isimler = new Map(Object.entries(gw.isimler || {})); db.gwMap.set(msgId, gw);
@@ -37,8 +36,8 @@ async function saveCloudDB(client, db) {
   }
   const payload = JSON.stringify({
     giris: db.giris, cikis: db.cikis, tik: db.tik, davetLog: db.davetLog, ticketLog: db.ticketLog,
-    ticketSayac: db.ticketSayac || 0, otorol: db.otorol || null, invReward: db.invReward || null, lvlRoles: db.lvlRoles || {},
-    userInvites: Object.fromEntries(db.userInvites), xp: Object.fromEntries(db.xp || new Map()), cekilisler: cekilisObj
+    ticketSayac: db.ticketSayac || 0, otorol: db.otorol || null,
+    userInvites: Object.fromEntries(db.userInvites), cekilisler: cekilisObj
   });
   const msgs = await ch.messages.fetch({ limit: 5 }).catch(() => null);
   const son = msgs && msgs.find(m => m.author.id === client.user.id && m.content.startsWith('{'));
