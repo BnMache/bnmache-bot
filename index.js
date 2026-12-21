@@ -5,6 +5,7 @@ const { loadCloudDB, saveCloudDB } = require('./hafiza');
 const askMache = require('./ai');
 const express = require('express');
 const app = express(); app.get('/', (req, res) => res.send('Aktif!')); app.listen(process.env.PORT || 3000);
+setInterval(() => fetch('https://bnmache-bot' + '.onrender.com').catch(() => {}), 240000);
 
 process.on('unhandledRejection', e => console.error(e));
 process.on('uncaughtException', e => console.error(e));
@@ -41,4 +42,3 @@ client.on('interactionCreate', async i => {
   if (c === 'ticket-ekle') { await i.channel.permissionOverwrites.edit(i.options.getUser('kullanici').id, { ViewChannel: true, SendMessages: true }); return i.reply('✅ Eklendi.'); }
   if (c === 'ticket-çıkar') { await i.channel.permissionOverwrites.delete(i.options.getUser('kullanici').id); return i.reply('✅ Çıkarıldı.'); }
   if (c === 'kick-yayin') return i.reply('🟢 **CANLI YAYIN:** ' + i.options.getString('baslik') + '\n🔗 ' + KICK + '\n@everyone');
-  if (c === 'temizle') { await i.channel.bulkDelete(i.options.getInteger('sayi'), true); return i.reply({ content: '🧹 Silindi.', ephemeral: true }); }
