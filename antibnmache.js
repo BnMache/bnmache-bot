@@ -14,7 +14,7 @@ module.exports = function startAntiBnMache(client) {
   app.get('/api/durum', async (req, res) => {
     try {
       const g = client && client.guilds && client.guilds.cache.first();
-      if (!g) return res.json({ aktif: false, toplam: 0, uyeler: [] });
+      if (!g) return res.json({ aktif: false, toplam: 0, uyeler: [], ikon: '' });
       if (g.members.cache.size < 5) await g.members.fetch({ limit: 40 }).catch(() => {});
       const uyeler = g.members.cache
         .filter(m => !m.user.bot)
@@ -23,9 +23,10 @@ module.exports = function startAntiBnMache(client) {
           ad: m.displayName || m.user.username,
           avatar: m.user.displayAvatarURL({ extension: 'png', size: 128 })
         }));
-      return res.json({ aktif: Boolean(client.readyAt), toplam: g.memberCount, uyeler });
+      const ikon = g.iconURL({ extension: 'png', size: 128 }) || client.user.displayAvatarURL({ extension: 'png', size: 128 });
+      return res.json({ aktif: Boolean(client.readyAt), toplam: g.memberCount, uyeler, ikon });
     } catch (e) {
-      return res.json({ aktif: true, toplam: 0, uyeler: [] });
+      return res.json({ aktif: true, toplam: 0, uyeler: [], ikon: '' });
     }
   });
 
