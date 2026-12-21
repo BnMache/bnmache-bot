@@ -83,8 +83,16 @@ async function handleGamesCmd(i, db) {
     await i.deferReply();
     try {
       const q = await uretRastgeleSoru();
-      const row = new ActionRowBuilder().addComponents(q.a.slice(0, 4).map((sec, idx) => new ButtonBuilder().setCustomId('trv_' + idx + '_' + q.d).setLabel(String(sec).slice(0, 80)).setStyle(ButtonStyle.Primary)));
-      await i.editReply({ embeds: [new EmbedBuilder().setColor('#f59e0b').setTitle('🧠 RASTGELE ZORLU TRIVIA • ÖDÜL: 5M 💰').setDescription('**Soru:** ' + q.s + '\n\n*İlk doğru cevaba basan 5M ödülü kapar!*')], components: [row] });
+      const bitis = Math.floor(Date.now() / 1000) + 15;
+      const siklar = q.a.slice(0, 4).map(s => String(s).slice(0, 80));
+      const row = new ActionRowBuilder().addComponents(siklar.map((sec, idx) => new ButtonBuilder().setCustomId('trv_' + idx + '_' + q.d).setLabel(sec).setStyle(ButtonStyle.Primary)));
+      const msg = await i.editReply({ embeds: [new EmbedBuilder().setColor('#f59e0b').setTitle('🧠 RASTGELE ZORLU TRIVIA • ÖDÜL: 5M 💰').setDescription('**Soru:** ' + q.s + '\n\n⏳ **Kalan Süre:** <t:' + bitis + ':R>\n*15 saniye içinde ilk doğru cevaba basan 5M ödülü kapar!*')], components: [row] });
+      setTimeout(async () => {
+        const guncel = await i.channel.messages.fetch(msg.id).catch(() => null);
+        if (guncel && guncel.components.length > 0) {
+          await guncel.edit({ content: '⏰ **Süre doldu!** Kimse 15 saniye içinde doğru bilemedi.\n✅ **Doğru Cevap:** **' + siklar[q.d] + '**', components: [] }).catch(() => {});
+        }
+      }, 15000);
     } catch (e) {
       await i.editReply('⚠️ Bağlantı gecikti, tekrar `/trivia` yaz!');
     }
