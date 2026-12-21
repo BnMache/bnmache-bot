@@ -33,5 +33,5 @@ client.on('interactionCreate', async i => {
   if (c === 'reroll') return db.sonHavuz.length ? i.reply('🎊 Yeni kazanan: ' + LT + '@' + db.sonHavuz[Math.floor(Math.random() * db.sonHavuz.length)] + '>! (**' + db.sonOdul + '**)') : i.reply({ content: 'Çekiliş yok.', ephemeral: true });
   if (c === 'ticket') return sendTicketPanel(i);
 });
-
 client.login(process.env.TOKEN);
+
