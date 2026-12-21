@@ -2,8 +2,9 @@ const express = require('express');
 
 module.exports = function startAntiBnMache() {
   const app = express();
-  app.get('/', (req, res) => res.send('BnMache 7/24 Aktif!'));
-  app.listen(process.env.PORT || 3000, () => console.log('7/24 Web Sunucusu Aktif!'));
+  const port = process.env.PORT || 10000;
+  app.get('/', (req, res) => res.status(200).send('BnMache 7/24 Aktif!'));
+  app.listen(port, '0.0.0.0', () => console.log('7/24 Web Sunucusu Port ' + port + ' Aktif!'));
 
   const url = 'https://bnmache-bot' + '.onrender.com';
   setInterval(() => {
