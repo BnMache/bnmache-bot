@@ -2,6 +2,16 @@ const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelect
 const { saveCloudDB } = require('./hafiza');
 const LT = String.fromCharCode(60);
 
+function parseSure(txt) {
+  const m = String(txt).toLowerCase().trim().match(/^(\d+)\s*(saniye|sn|s|dakika|dk|d|saat|sa|h|gün|gun|g)?$/);
+  if (!m) return null;
+  const val = parseInt(m[1], 10), u = m[2] || 'dk';
+  if (u.startsWith('s') && u !== 'saat' && u !== 'sa') return val;
+  if (u === 'saat' || u === 'sa' || u === 'h') return val * 3600;
+  if (u === 'gün' || u === 'gun' || u === 'g') return val * 86400;
+  return val * 60;
+}
+
 function gwRow(cnt, dis = false) {
   return new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId('gw_join').setLabel('🎟️ Katıl • ' + cnt).setStyle(ButtonStyle.Primary).setDisabled(dis),
@@ -24,13 +34,14 @@ async function openTicket(i, tur, db) {
 }
 
 async function handleCekilis(i, db) {
-  const odul = i.options.getString('odul'), kazananSayi = Math.max(1, i.options.getInteger('kazanan')), dk = i.options.getInteger('dakika');
+  const odul = i.options.getString('odul'), kazananSayi = Math.max(1, i.options.getInteger('kazanan')), sn = parseSure(i.options.getString('sure'));
+  if (!sn || sn < 5) return i.reply({ content: '❌ Geçersiz süre! Örnek: `1 gün`, `6 saat`, `30 dakika`, `45 saniye`', ephemeral: true });
   const r1 = i.options.getRole('sans-rol-1'), r2 = i.options.getRole('sans-rol-2'), gRol = i.options.getRole('gerekli-rol'), gDavet = i.options.getInteger('gerekli-davet') || 0;
-  const bitis = Math.floor((Date.now() + dk * 60000) / 1000); db.sonOdul = odul;
+  const bitis = Math.floor(Date.now() / 1000) + sn; db.sonOdul = odul;
   const sart = (gRol ? LT + '@&' + gRol.id + '> rolü ' : '') + (gDavet > 0 ? 'En az ' + gDavet + ' davet' : '') || 'Açık Katılım';
   const sans = (r1 ? '\n⚡ **Ekstra Şans (2x):** ' + LT + '@&' + r1.id + '>' : '') + (r2 ? '\n🔥 **VIP Şans (3x):** ' + LT + '@&' + r2.id + '>' : '');
   const gwData = { channelId: i.channel.id, odul, kazananSayi, bitis, sart, sans, r1: r1 ? r1.id : null, r2: r2 ? r2.id : null, gRol: gRol ? gRol.id : null, gDavet, set: new Set(), isimler: new Map(), bitti: false };
-  const emb = new EmbedBuilder().setColor('#0ea5e9').setAuthor({ name: i.guild.name + ' • Ödül Havuzu', iconURL: i.guild.iconURL({ dynamic: true }) }).setTitle('👑 ' + odul).setDescription('⏳ **Kalan Süre:** ' + LT + 't:' + bitis + ':R> (' + LT + 't:' + bitis + ':t>)\n🏅 **Talihli Sayısı:** `' + kazananSayi + ' Kişi`\n📌 **Koşul:** ' + sart + sans + '\n🎙️ **Sponsor:** ' + LT + '@' + i.user.id + '>').setFooter({ text: 'Katılmak için aşağıdaki 🎟️ Katıl butonuna dokun!' });
+  const emb = new EmbedBuilder().setColor('#0ea5e9').setAuthor({ name: i.guild.name + ' • Ödül Havuzu', iconURL: i.guild.iconURL({ dynamic: true }) }).setTitle('👑 ' + odul).setDescription('⏳ **Kalan Süre:** ' + LT + 't:' + bitis + ':R> (' + LT + 't:' + bitis + ':f>)\n🏅 **Talihli Sayısı:** `' + kazananSayi + ' Kişi`\n📌 **Koşul:** ' + sart + sans + '\n🎙️ **Sponsor:** ' + LT + '@' + i.user.id + '>').setFooter({ text: 'Katılmak için aşağıdaki 🎟️ Katıl butonuna dokun!' });
   const msg = await i.reply({ embeds: [emb], components: [gwRow(0)], fetchReply: true });
   db.gwMap.set(msg.id, gwData); await saveCloudDB(i.client, db);
 }
