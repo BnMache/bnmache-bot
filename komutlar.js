@@ -1,48 +1,31 @@
-const { ChannelType, PermissionFlagsBits } = require('discord.js');
+const { SlashCommandBuilder, PermissionFlagsBits } = require('discord.js');
 
-async function loadCloudDB(client, db) {
-  for (const g of client.guilds.cache.values()) {
-    let ch = g.channels.cache.find(c => c.name === 'bnmache-bot-hafiza' && c.type === ChannelType.GuildText);
-    if (!ch) {
-      ch = await g.channels.create({ name: 'bnmache-bot-hafiza', type: ChannelType.GuildText, permissionOverwrites: [{ id: g.id, deny: [PermissionFlagsBits.ViewChannel] }] }).catch(() => null);
-    }
-    if (!ch) continue;
-    db.yedekKanal = ch.id;
-    const msgs = await ch.messages.fetch({ limit: 5 }).catch(() => null);
-    const son = msgs && msgs.find(m => m.author.id === client.user.id && m.content.startsWith('{'));
-    if (son) {
-      try {
-        const v = JSON.parse(son.content);
-        db.giris = v.giris || null; db.cikis = v.cikis || null; db.tik = v.tik || null;
-        db.davetLog = v.davetLog || null; db.ticketLog = v.ticketLog || null; db.ticketSayac = v.ticketSayac || 0;
-        db.otorol = v.otorol || null;
-        if (v.oyun) db.oyun = v.oyun;
-        if (v.userInvites) db.userInvites = new Map(Object.entries(v.userInvites));
-        if (v.cekilisler) {
-          for (const [msgId, gw] of Object.entries(v.cekilisler)) {
-            gw.set = new Set(gw.set || []); gw.isimler = new Map(Object.entries(gw.isimler || {})); db.gwMap.set(msgId, gw);
-          }
-        }
-      } catch (e) {}
-    }
-  }
-}
-
-async function saveCloudDB(client, db) {
-  if (!db.yedekKanal) return;
-  const ch = client.channels.cache.get(db.yedekKanal); if (!ch) return;
-  const cekilisObj = {};
-  for (const [msgId, gw] of db.gwMap.entries()) {
-    if (!gw.bitti) cekilisObj[msgId] = { ...gw, set: Array.from(gw.set), isimler: Object.fromEntries(gw.isimler) };
-  }
-  const payload = JSON.stringify({
-    giris: db.giris, cikis: db.cikis, tik: db.tik, davetLog: db.davetLog, ticketLog: db.ticketLog,
-    ticketSayac: db.ticketSayac || 0, otorol: db.otorol || null, oyun: db.oyun || null,
-    userInvites: Object.fromEntries(db.userInvites), cekilisler: cekilisObj
-  });
-  const msgs = await ch.messages.fetch({ limit: 5 }).catch(() => null);
-  const son = msgs && msgs.find(m => m.author.id === client.user.id && m.content.startsWith('{'));
-  if (son) await son.edit(payload).catch(() => {}); else await ch.send(payload).catch(() => {});
-}
-
-module.exports = { loadCloudDB, saveCloudDB };
+module.exports = [
+  new SlashCommandBuilder().setName('yardım').setDescription('Komutları gösterir'),
+  new SlashCommandBuilder().setName('sunucuistatistik').setDescription('Detaylı sunucu bilgileri'),
+  new SlashCommandBuilder().setName('davet').setDescription('Davet sayın ve linkler').addUserOption(o => o.setName('kullanici').setDescription('Üye')),
+  new SlashCommandBuilder().setName('bom-kanal-ayarla').setDescription('BOM oyunu kanalını ayarlar').addChannelOption(o => o.setName('kanal').setDescription('Kanal').setRequired(true)).setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
+  new SlashCommandBuilder().setName('kelime-kanal-ayarla').setDescription('Kelime türetme kanalını ayarlar').addChannelOption(o => o.setName('kanal').setDescription('Kanal').setRequired(true)).setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
+  new SlashCommandBuilder().setName('sayma-kanal-ayarla').setDescription('Sayı sayma kanalını ayarlar').addChannelOption(o => o.setName('kanal').setDescription('Kanal').setRequired(true)).setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
+  new SlashCommandBuilder().setName('trivia').setDescription('Bilgi yarışması sorusu sorar'),
+  new SlashCommandBuilder().setName('yazı-tura').setDescription('Yazı tura atar'),
+  new SlashCommandBuilder().setName('8top').setDescription('Sihirli 8-Top küresine soru sorar').addStringOption(o => o.setName('soru').setDescription('Sorun').setRequired(true)),
+  new SlashCommandBuilder().setName('otorol-ayarla').setDescription('Yeni katılanlara otomatik rol verir').addRoleOption(o => o.setName('rol').setDescription('Verilecek rol').setRequired(true)).setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
+  new SlashCommandBuilder().setName('otorol-kapat').setDescription('Otomatik rol sistemini kapatır').setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
+  new SlashCommandBuilder().setName('davet-log-ayarla').setDescription('Davet log kanalı').addChannelOption(o => o.setName('kanal').setDescription('Kanal').setRequired(true)).setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
+  new SlashCommandBuilder().setName('ticket-log-ayarla').setDescription('Ticket log kanalı').addChannelOption(o => o.setName('kanal').setDescription('Kanal').setRequired(true)).setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
+  new SlashCommandBuilder().setName('giriscikisayarla').setDescription('Giriş ve çıkış kanallarını ayarlar').addChannelOption(o => o.setName('giris').setDescription('Giriş kanalı').setRequired(true)).addChannelOption(o => o.setName('cikis').setDescription('Çıkış kanalı').setRequired(true)).setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
+  new SlashCommandBuilder().setName('tikcarpi').setDescription('Oylama kanalı').addChannelOption(o => o.setName('kanal').setDescription('Kanal').setRequired(true)).setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
+  new SlashCommandBuilder().setName('çekiliş').setDescription('Çekiliş başlatır').addStringOption(o => o.setName('odul').setDescription('Ödül').setRequired(true)).addIntegerOption(o => o.setName('kazanan').setDescription('Kazanan kişi sayısı').setRequired(true)).addStringOption(o => o.setName('sure').setDescription('Örn: 1 gün, 12 saat, 30 dakika').setRequired(true)).addRoleOption(o => o.setName('sans-rol-1').setDescription('2x Şans Rolü')).addRoleOption(o => o.setName('sans-rol-2').setDescription('3x Şans Rolü')).addRoleOption(o => o.setName('gerekli-rol').setDescription('Zorunlu Rol')).addIntegerOption(o => o.setName('gerekli-davet').setDescription('Min Davet')).setDefaultMemberPermissions(PermissionFlagsBits.ManageEvents),
+  new SlashCommandBuilder().setName('reroll').setDescription('Yeniden kazanan seçer').setDefaultMemberPermissions(PermissionFlagsBits.ManageEvents),
+  new SlashCommandBuilder().setName('drop').setDescription('Hızlı ödül başlatır').addStringOption(o => o.setName('odul').setDescription('Ödül').setRequired(true)).setDefaultMemberPermissions(PermissionFlagsBits.ManageEvents),
+  new SlashCommandBuilder().setName('çark').setDescription('Çark çevirir').addStringOption(o => o.setName('secenekler').setDescription('Virgülle ayır').setRequired(true)),
+  new SlashCommandBuilder().setName('ticket').setDescription('Ticket paneli kurar').setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
+  new SlashCommandBuilder().setName('ticket-ekle').setDescription('Ticketa üye ekler').addUserOption(o => o.setName('kullanici').setDescription('Üye').setRequired(true)),
+  new SlashCommandBuilder().setName('ticket-çıkar').setDescription('Tickettan üye çıkarır').addUserOption(o => o.setName('kullanici').setDescription('Üye').setRequired(true)),
+  new SlashCommandBuilder().setName('kick-yayin').setDescription('Kick yayın duyurusu').addStringOption(o => o.setName('baslik').setDescription('Başlık').setRequired(true)).setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages),
+  new SlashCommandBuilder().setName('temizle').setDescription('Mesaj siler').addIntegerOption(o => o.setName('sayi').setDescription('Sayı').setRequired(true)).setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages),
+  new SlashCommandBuilder().setName('kilit').setDescription('Kanalı kilitler').setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels),
+  new SlashCommandBuilder().setName('kilit-aç').setDescription('Kilidi açar').setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels),
+  new SlashCommandBuilder().setName('yasakla').setDescription('Üyeyi banlar').addUserOption(o => o.setName('kullanici').setDescription('Üye').setRequired(true)).setDefaultMemberPermissions(PermissionFlagsBits.BanMembers)
+];
