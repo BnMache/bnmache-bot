@@ -1,4 +1,4 @@
-const { Client, GatewayIntentBits, EmbedBuilder, REST, Routes } = require('discord.js');
+const { Client, GatewayIntentBits, EmbedBuilder, REST, Routes, ActivityType } = require('discord.js');
 const commands = require('./komutlar');
 const { openTicket, handleCekilis, handleGwButton, checkGiveaways, sendTicketPanel } = require('./ozellikler');
 const { loadCloudDB, saveCloudDB } = require('./hafiza');
@@ -13,7 +13,16 @@ const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBit
 const SITE = ['https://bnmachedc', 'netlify', 'app'].join('.'), KICK = ['https://kick', 'com/bnmache'].join('.'), IP = ['oyna', 'chickennw', 'com'].join('.'), LT = String.fromCharCode(60);
 require('./antibnmache')(client);
 
-client.once('ready', async () => { console.log(client.user.tag + ' aktif!'); client.user.setActivity(IP); await loadCloudDB(client, db); setInterval(() => checkGiveaways(client, db), 10000); const rest = new REST({ version: '10' }).setToken(process.env.TOKEN); await rest.put(Routes.applicationCommands(client.user.id), { body: commands }); for (const g of client.guilds.cache.values()) { const invs = await g.invites.fetch().catch(() => null); if (invs) db.invites.set(g.id, new Map(invs.map(x => [x.code, x.uses]))); } });
+client.once('ready', async () => {
+  console.log(client.user.tag + ' aktif!');
+  const durumlar = ['🎉 Her İnvite 7M! • ' + ['discord', 'gg/a6BVwJRbS'].join('.'), '🌐 Web: ' + ['bnmachedc', 'netlify', 'app'].join('.'), '🎮 ChickenSMP: ' + IP];
+  let idx = 0;
+  const setDurum = () => { client.user.setActivity({ name: durumlar[idx], type: ActivityType.Custom, state: durumlar[idx] }); idx = (idx + 1) % durumlar.length; };
+  setDurum(); setInterval(setDurum, 20000);
+  await loadCloudDB(client, db); setInterval(() => checkGiveaways(client, db), 10000);
+  const rest = new REST({ version: '10' }).setToken(process.env.TOKEN); await rest.put(Routes.applicationCommands(client.user.id), { body: commands });
+  for (const g of client.guilds.cache.values()) { const invs = await g.invites.fetch().catch(() => null); if (invs) db.invites.set(g.id, new Map(invs.map(x => [x.code, x.uses]))); }
+});
 client.on('inviteCreate', inv => { const m = db.invites.get(inv.guild.id) || new Map(); m.set(inv.code, inv.uses); db.invites.set(inv.guild.id, m); });
 client.on('voiceStateUpdate', async (o, n) => { await handleJoinToCreate(o, n, db); if (!o.channelId && n.channelId) db.voiceJoin.set(n.id, Date.now()); else if (o.channelId && !n.channelId && db.voiceJoin.has(o.id)) { const mins = Math.max(1, Math.floor((Date.now() - db.voiceJoin.get(o.id)) / 60000)); db.voiceMins += mins; db.voiceDay += mins; db.voiceJoin.delete(o.id); } });
 client.on('messageCreate', async m => { if (m.author.bot) return; db.msgTotal++; db.msgDay++; await handleSystemsMsg(m, db); await handleGamesMsg(m, db); if (db.tik && m.channel.id === db.tik) { await m.react('✅').catch(() => {}); await m.react('❌').catch(() => {}); } const t = m.content.toLowerCase().trim(), opt = { allowedMentions: { repliedUser: false } }; if (t.startsWith('!mache')) return askMache(m); if (t === 'sa' || t === 'selam' || t === 'slm' || t === 'sea') m.reply({ content: 'Aleyküm selam! 👋 Hoş geldin, nasıl gidiyor?', ...opt }); else if (t === '!ip') m.reply({ content: '🎮 IP: ' + IP, ...opt }); else if (t === '!site') m.reply({ content: '🌐 Site: ' + SITE, ...opt }); else if (t === '!kick') m.reply({ content: '🟢 Kick: ' + KICK, ...opt }); });
