@@ -1,40 +1,38 @@
-const express = require('express');
+const gecmis = new Map();
+const opt = { allowedMentions: { repliedUser: false } };
+const modeller = ['gemini-3.5-flash-lite', 'gemini-3-flash', 'gemini-2.5-flash'];
 
-module.exports = function startAntiBnMache(client) {
-  const app = express();
-  const port = process.env.PORT || 10000;
+module.exports = async function askMache(m) {
+  const soru = m.content.slice(6).trim();
+  if (!soru) return m.reply({ content: 'Efendim? Benimle konuşmak için `!mache` yazıp yanına mesajını ekle!', ...opt });
+  if (!process.env.GEMINI_API_KEY) return m.reply({ content: '⚠️ Render paneline `GEMINI_API_KEY` eklenmemiş!', ...opt });
+  await m.channel.sendTyping();
 
-  app.use((req, res, next) => {
-    res.header('Access-Control-Allow-Origin', '*');
-    next();
-  });
+  const isim = (m.member && m.member.displayName) || m.author.globalName || m.author.username;
+  const h = gecmis.get(m.channel.id) || [];
+  h.push({ role: 'user', parts: [{ text: isim + ': ' + soru }] });
+  if (h.length > 12) h.splice(0, h.length - 12);
 
-  app.get('/', (req, res) => res.status(200).send('BnMache 7/24 Aktif!'));
-
-  app.get('/api/durum', async (req, res) => {
+  for (const model of modeller) {
     try {
-      const g = client && client.guilds && client.guilds.cache.first();
-      if (!g) return res.json({ aktif: false, toplam: 0, uyeler: [], ikon: '' });
-      if (g.members.cache.size < 5) await g.members.fetch({ limit: 40 }).catch(() => {});
-      const uyeler = g.members.cache
-        .filter(m => !m.user.bot)
-        .first(30)
-        .map(m => ({
-          ad: m.displayName || m.user.username,
-          avatar: m.user.displayAvatarURL({ extension: 'png', size: 128 })
-        }));
-      const ikon = g.iconURL({ extension: 'png', size: 128 }) || client.user.displayAvatarURL({ extension: 'png', size: 128 });
-      return res.json({ aktif: Boolean(client.readyAt), toplam: g.memberCount, uyeler, ikon });
-    } catch (e) {
-      return res.json({ aktif: true, toplam: 0, uyeler: [], ikon: '' });
-    }
-  });
-
-  app.listen(port, '0.0.0.0', () => console.log('7/24 Web Sunucusu Port ' + port + ' Aktif!'));
-
-  const url = ['https://bnmache-bot', 'onrender', 'com'].join('.');
-  setInterval(() => fetch(url).catch(() => {}), 240000);
-
-  process.on('unhandledRejection', err => console.error('Hata Yakalandı:', err));
-  process.on('uncaughtException', err => console.error('Kritik Hata Yakalandı:', err));
+      const endpoint = ['https://generativelanguage', 'googleapis', 'com/v1beta/models/' + model + ':generateContent?key='].join('.');
+      const r = await fetch(endpoint + process.env.GEMINI_API_KEY, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: 'Sen BnMache Discord sunucusunun samimi, esprili ve yardımcı yapay zeka asistanısın. Kısa ve doğal Türkçe cevap ver. Kişilere sunucudaki isimleriyle hitap et (asla ID kullanma) ve önceki konuşma geçmişini hatırlayarak sohbete kaldığı yerden devam et.' }] },
+          contents: h
+        })
+      });
+      const d = await r.json();
+      if (d.error) continue;
+      const cevap = d.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (cevap) {
+        h.push({ role: 'model', parts: [{ text: cevap }] });
+        gecmis.set(m.channel.id, h);
+        return m.reply({ content: cevap.slice(0, 1950), ...opt });
+      }
+    } catch (e) {}
+  }
+  return m.reply({ content: '⏳ Şu an sunucular çok yoğun, birkaç saniye sonra tekrar yaz!', ...opt });
 };
