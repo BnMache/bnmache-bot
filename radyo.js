@@ -1,4 +1,4 @@
-const { joinVoiceChannel, createAudioPlayer, createAudioResource, AudioPlayerStatus, NoSubscriberBehavior, getVoiceConnection, StreamType } = require('@discordjs/voice');
+const { joinVoiceChannel, createAudioPlayer, createAudioResource, AudioPlayerStatus, NoSubscriberBehavior, getVoiceConnection, StreamType, entersState, VoiceConnectionStatus } = require('@discordjs/voice');
 const ffmpegPath = require('ffmpeg-static');
 if (ffmpegPath) process.env.FFMPEG_PATH = ffmpegPath;
 
@@ -11,7 +11,7 @@ const istasyonlar = {
 
 let aktifKanal = null;
 
-function calistir(guild, channel, tur) {
+async function calistir(guild, channel, tur) {
   const secim = istasyonlar[tur] || istasyonlar.lofi;
   aktifKanal = channel.id;
 
@@ -19,25 +19,29 @@ function calistir(guild, channel, tur) {
     channelId: channel.id,
     guildId: guild.id,
     adapterCreator: guild.voiceAdapterCreator,
-    selfDeaf: true
+    selfDeaf: true,
+    selfMute: false
   });
+
+  await entersState(conn, VoiceConnectionStatus.Ready, 15000).catch(() => {});
 
   const player = createAudioPlayer({ behaviors: { noSubscriber: NoSubscriberBehavior.Play } });
-  const baslatAkis = () => {
-    const res = createAudioResource(secim.url, { inputType: StreamType.Arbitrary, inlineVolume: false });
-    player.play(res);
+  const baslatAkis = async () => {
+    try {
+      const resHttp = await fetch(secim.url);
+      if (!resHttp.body) return;
+      const resource = createAudioResource(resHttp.body, { inputType: StreamType.Arbitrary, inlineVolume: false });
+      player.play(resource);
+    } catch (e) {
+      if (aktifKanal) setTimeout(baslatAkis, 3000);
+    }
   };
 
-  baslatAkis();
+  await baslatAkis();
   conn.subscribe(player);
 
-  player.on(AudioPlayerStatus.Idle, () => {
-    if (aktifKanal) baslatAkis();
-  });
-  player.on('error', err => {
-    console.error('Radyo Hatası:', err.message);
-    if (aktifKanal) setTimeout(baslatAkis, 3000);
-  });
+  player.on(AudioPlayerStatus.Idle, () => { if (aktifKanal) baslatAkis(); });
+  player.on('error', () => { if (aktifKanal) setTimeout(baslatAkis, 3000); });
 
   return secim.ad;
 }
@@ -52,7 +56,7 @@ async function handleRadyoCmd(i) {
     }
     const tur = i.options.getString('istasyon') || 'lofi';
     await i.deferReply();
-    const ad = calistir(i.guild, sesCh, tur);
+    const ad = await calistir(i.guild, sesCh, tur);
     await i.editReply('📻 **' + ad + '** yayını <#' + sesCh.id + '> kanalında **7/24** olarak başlatıldı!');
     return true;
   }
