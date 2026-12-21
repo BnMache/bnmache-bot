@@ -5,7 +5,7 @@ async function uretRastgeleSoru() {
   const konular = ['Dünya Tarihi', 'Astronomi', 'Coğrafya', 'Bilim ve Fizik', 'Edebiyat', 'Oyun Dünyası', 'Biyoloji', 'Mitoloji', 'Teknoloji'];
   const konu = konular[Math.floor(Math.random() * konular.length)];
   const modeller = ['gemini-3.5-flash-lite', 'gemini-2.5-flash'];
-  const istem = 'Konu: ' + konu + '. Türkçe, zor ve özgün 1 adet bilgi yarışması sorusu üret. Sadece saf JSON döndür: {"s":"soru","a":["şık1","şık2","şık3","şık4"],"d":0}';
+  const istem = 'Konu: ' + konu + '. Türkçe, zor ve özgün 1 adet bilgi yarışması sorusu üret. Şıklar en fazla 3-4 kelimelik kısa olsun. Sadece saf JSON döndür: {"s":"soru","a":["şık1","şık2","şık3","şık4"],"d":0}';
 
   for (const model of modeller) {
     try {
@@ -85,12 +85,12 @@ async function handleGamesCmd(i, db) {
     try {
       const q = await uretRastgeleSoru();
       const acilis = Math.floor(Date.now() / 1000) + 15;
-      const siklar = q.a.slice(0, 4).map(s => String(s).slice(0, 80));
+      const siklar = q.a.slice(0, 4).map(s => String(s).slice(0, 45));
       const kilitliRow = new ActionRowBuilder().addComponents(siklar.map((sec, idx) => new ButtonBuilder().setCustomId('trv_' + idx + '_' + q.d).setLabel(sec).setStyle(ButtonStyle.Secondary).setDisabled(true)));
       const acikRow = new ActionRowBuilder().addComponents(siklar.map((sec, idx) => new ButtonBuilder().setCustomId('trv_' + idx + '_' + q.d).setLabel(sec).setStyle(ButtonStyle.Primary).setDisabled(false)));
-      const msg = await i.editReply({ embeds: [new EmbedBuilder().setColor('#f59e0b').setTitle('🧠 RASTGELE ZORLU TRIVIA • ÖDÜL: 5M 💰').setDescription('**Soru:** ' + q.s + '\n\n🔒 **Düşünme Süresi:** Butonlar <t:' + acilis + ':R> açılacak!')], components: [kilitliRow] });
+      await i.editReply({ embeds: [new EmbedBuilder().setColor('#f59e0b').setTitle('🧠 RASTGELE ZORLU TRIVIA • ÖDÜL: 5M 💰').setDescription('**Soru:** ' + q.s + '\n\n🔒 **Düşünme Süresi:** Butonlar <t:' + acilis + ':R> açılacak!')], components: [kilitliRow] });
       setTimeout(async () => {
-        await msg.edit({ embeds: [new EmbedBuilder().setColor('#22c55e').setTitle('🧠 RASTGELE ZORLU TRIVIA • ÖDÜL: 5M 💰').setDescription('**Soru:** ' + q.s + '\n\n🟢 **ŞIKLAR AÇILDI!** İlk doğru cevaba basan 5M ödülü kapar!')], components: [acikRow] }).catch(() => {});
+        await i.editReply({ embeds: [new EmbedBuilder().setColor('#22c55e').setTitle('🧠 RASTGELE ZORLU TRIVIA • ÖDÜL: 5M 💰').setDescription('**Soru:** ' + q.s + '\n\n🟢 **ŞIKLAR AÇILDI!** İlk doğru cevaba basan 5M ödülü kapar!')], components: [acikRow] }).catch(() => {});
       }, 15000);
     } catch (e) {
       await i.editReply('⚠️ Bağlantı gecikti, tekrar `/trivia` yaz!');
