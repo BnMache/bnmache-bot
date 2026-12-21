@@ -39,5 +39,8 @@ client.on('interactionCreate', async i => {
   if (c === 'kick-yayin') return i.reply('🟢 **CANLI YAYIN:** ' + i.options.getString('baslik') + '\n🔗 ' + KICK + '\n@everyone');
   if (c === 'temizle') { await i.channel.bulkDelete(i.options.getInteger('sayi'), true); return i.reply({ content: '🧹 Silindi.', ephemeral: true }); }
   if (c === 'kilit') { await i.channel.permissionOverwrites.edit(i.guild.id, { SendMessages: false }); return i.reply('🔒 Kilitlendi.'); }
-  if (c === 'kilit-aç') { await i.channel.permissionOverwrites.edit(i.guild.id, { SendMessages: true }); return i.reply('🔓 Açıldı.'); }
- client.login(process.env.TOKEN);
+  if (c === 'yasakla') { const u = i.options.getUser('kullanici'); await i.guild.members.ban(u.id); return i.reply('🔨 **' + u.tag + '** yasaklandı.'); }
+});
+
+client.login(process.env.TOKEN);
+
