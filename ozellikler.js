@@ -4,10 +4,10 @@ const LT = String.fromCharCode(60);
 
 function gwRow(cnt, dis = false) {
   return new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId('gw_join').setLabel('🎉 Çekilişe Katıl (' + cnt + ')').setStyle(ButtonStyle.Success).setDisabled(dis),
-    new ButtonBuilder().setCustomId('gw_leave').setLabel('Katılımdan Ayrıl').setStyle(ButtonStyle.Secondary).setDisabled(dis),
-    new ButtonBuilder().setCustomId('gw_list').setLabel('👥 Katılımcılar').setStyle(ButtonStyle.Primary),
-    new ButtonBuilder().setCustomId('gw_end').setLabel('Erken Bitir (Yönetici)').setStyle(ButtonStyle.Danger).setDisabled(dis)
+    new ButtonBuilder().setCustomId('gw_join').setLabel('🎟️ Katıl • ' + cnt).setStyle(ButtonStyle.Primary).setDisabled(dis),
+    new ButtonBuilder().setCustomId('gw_leave').setLabel('Çık').setStyle(ButtonStyle.Secondary).setDisabled(dis),
+    new ButtonBuilder().setCustomId('gw_list').setLabel('Liste').setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId('gw_end').setLabel('Bitir').setStyle(ButtonStyle.Danger).setDisabled(dis)
   );
 }
 
@@ -27,10 +27,10 @@ async function handleCekilis(i, db) {
   const odul = i.options.getString('odul'), kazananSayi = Math.max(1, i.options.getInteger('kazanan')), dk = i.options.getInteger('dakika');
   const r1 = i.options.getRole('sans-rol-1'), r2 = i.options.getRole('sans-rol-2'), gRol = i.options.getRole('gerekli-rol'), gDavet = i.options.getInteger('gerekli-davet') || 0;
   const bitis = Math.floor((Date.now() + dk * 60000) / 1000); db.sonOdul = odul;
-  const sart = (gRol ? 'Rol: ' + LT + '@&' + gRol.id + '> ' : '') + (gDavet > 0 ? 'Min. ' + gDavet + ' Davet' : '') || 'Herkes katılabilir.';
-  const sans = (r1 ? '\n🌟 **2x Şans Rolü:** ' + LT + '@&' + r1.id + '>' : '') + (r2 ? '\n🌟 **3x Şans Rolü:** ' + LT + '@&' + r2.id + '>' : '');
+  const sart = (gRol ? LT + '@&' + gRol.id + '> rolü ' : '') + (gDavet > 0 ? 'En az ' + gDavet + ' davet' : '') || 'Açık Katılım';
+  const sans = (r1 ? '\n⚡ **Ekstra Şans (2x):** ' + LT + '@&' + r1.id + '>' : '') + (r2 ? '\n🔥 **VIP Şans (3x):** ' + LT + '@&' + r2.id + '>' : '');
   const gwData = { channelId: i.channel.id, odul, kazananSayi, bitis, sart, sans, r1: r1 ? r1.id : null, r2: r2 ? r2.id : null, gRol: gRol ? gRol.id : null, gDavet, set: new Set(), isimler: new Map(), bitti: false };
-  const emb = new EmbedBuilder().setColor('#22c55e').setTitle('🎉 ÇEKİLİŞ BAŞLADI! 🎉').setDescription('🎁 **Ödül:** ' + odul + '\n⏰ **Bitiş Zamanı:** ' + LT + 't:' + bitis + ':F> (' + LT + 't:' + bitis + ':R>)\n🏆 **Kazanan Sayısı:** ' + kazananSayi + '\n\n🔒 **Katılım Şartı:** ' + sart + sans + '\n\n⚖️ **Şans hesabı:** Normal 1 bilet • 2x rol 2 bilet • 3x rol 3 bilet • İki rol birden 5 bilet.');
+  const emb = new EmbedBuilder().setColor('#0ea5e9').setAuthor({ name: i.guild.name + ' • Ödül Havuzu', iconURL: i.guild.iconURL({ dynamic: true }) }).setTitle('👑 ' + odul).setDescription('⏳ **Kalan Süre:** ' + LT + 't:' + bitis + ':R> (' + LT + 't:' + bitis + ':t>)\n🏅 **Talihli Sayısı:** `' + kazananSayi + ' Kişi`\n📌 **Koşul:** ' + sart + sans + '\n🎙️ **Sponsor:** ' + LT + '@' + i.user.id + '>').setFooter({ text: 'Katılmak için aşağıdaki 🎟️ Katıl butonuna dokun!' });
   const msg = await i.reply({ embeds: [emb], components: [gwRow(0)], fetchReply: true });
   db.gwMap.set(msg.id, gwData); await saveCloudDB(i.client, db);
 }
@@ -42,20 +42,20 @@ async function endSingleGw(msg, gw, db) {
   const kazananlar = [], secilen = new Set();
   while (kazananlar.length < gw.kazananSayi && secilen.size < gw.set.size && havuz.length > 0) { const rnd = havuz[Math.floor(Math.random() * havuz.length)]; if (!secilen.has(rnd)) { secilen.add(rnd); kazananlar.push(LT + '@' + rnd + '>'); } }
   const winText = kazananlar.length ? kazananlar.join(', ') : 'Katılım olmadı';
-  const endEmb = new EmbedBuilder().setColor('#ef4444').setTitle('🎊 ÇEKİLİŞ BİTTİ!').setDescription('🎁 **Ödül:** ' + gw.odul + '\n🏆 **Kazanan(lar):** ' + winText + '\n👥 **Toplam Katılan:** ' + gw.set.size);
-  await msg.edit({ content: kazananlar.length ? '🎊 Tebrikler ' + winText + '! **' + gw.odul + '** kazandınız!' : '❌ Katılım olmadı.', embeds: [endEmb], components: [gwRow(gw.set.size, true)] }).catch(() => {});
+  const endEmb = new EmbedBuilder().setColor('#f59e0b').setTitle('🏆 SONUÇLANDI • ' + gw.odul).setDescription('👑 **Kazanan Talihli(ler):** ' + winText + '\n🎟️ **Toplam Bilet:** `' + gw.set.size + ' Katılımcı`').setFooter({ text: 'BnMache Etkinlik Sistemi' });
+  await msg.edit({ content: kazananlar.length ? '🎉 Tebrikler ' + winText + '! **' + gw.odul + '** ödülünü kazandınız!' : '❌ Yeterli katılım olmadı.', embeds: [endEmb], components: [gwRow(gw.set.size, true)] }).catch(() => {});
   await saveCloudDB(msg.client, db);
 }
 
 async function handleGwButton(b, db) {
-  const gw = db.gwMap.get(b.message.id); if (!gw) return b.reply({ content: '⚠️ Bu çekiliş sona ermiş.', ephemeral: true });
-  if (b.customId === 'gw_list') return b.reply({ content: '📋 **Katılımcılar (' + gw.set.size + '):**\n' + (Array.from(gw.set).map((id, x) => (x + 1) + '. ' + LT + '@' + id + '>').join('\n') || 'Henüz katılan yok.'), ephemeral: true });
-  if (gw.bitti) return b.reply({ content: '❌ Bu çekiliş sona erdi!', ephemeral: true });
-  if (b.customId === 'gw_end') { if (!b.member.permissions.has(PermissionFlagsBits.ManageEvents)) return b.reply({ content: '❌ Sadece yetkililer erken bitirebilir!', ephemeral: true }); await b.deferUpdate(); return endSingleGw(b.message, gw, db); }
-  if (b.customId === 'gw_leave') { if (!gw.set.has(b.user.id)) return b.reply({ content: 'Zaten çekilişe katılmamışsın.', ephemeral: true }); gw.set.delete(b.user.id); await b.update({ components: [gwRow(gw.set.size)] }); return saveCloudDB(b.client, db); }
+  const gw = db.gwMap.get(b.message.id); if (!gw) return b.reply({ content: '⚠️ Bu etkinlik sona ermiş.', ephemeral: true });
+  if (b.customId === 'gw_list') return b.reply({ content: '📋 **Katılımcı Listesi (' + gw.set.size + '):**\n' + (Array.from(gw.set).map((id, x) => (x + 1) + '. ' + LT + '@' + id + '>').join('\n') || 'Henüz katılan yok.'), ephemeral: true });
+  if (gw.bitti) return b.reply({ content: '❌ Bu etkinlik sona erdi!', ephemeral: true });
+  if (b.customId === 'gw_end') { if (!b.member.permissions.has(PermissionFlagsBits.ManageEvents)) return b.reply({ content: '❌ Sadece yetkililer bitirebilir!', ephemeral: true }); await b.deferUpdate(); return endSingleGw(b.message, gw, db); }
+  if (b.customId === 'gw_leave') { if (!gw.set.has(b.user.id)) return b.reply({ content: 'Zaten listede değilsin.', ephemeral: true }); gw.set.delete(b.user.id); await b.update({ components: [gwRow(gw.set.size)] }); return saveCloudDB(b.client, db); }
   if (gw.gRol && !b.member.roles.cache.has(gw.gRol)) return b.reply({ content: '❌ Katılmak için ' + LT + '@&' + gw.gRol + '> rolü gerekli!', ephemeral: true });
   if (gw.gDavet > 0 && (db.userInvites.get(b.user.id) || 0) < gw.gDavet) return b.reply({ content: '❌ En az ' + gw.gDavet + ' davet gerekli!', ephemeral: true });
-  if (gw.set.has(b.user.id)) return b.reply({ content: 'Zaten katıldın!', ephemeral: true });
+  if (gw.set.has(b.user.id)) return b.reply({ content: 'Zaten biletini aldın!', ephemeral: true });
   gw.set.add(b.user.id); gw.isimler.set(b.user.id, b.user.username);
   await b.update({ components: [gwRow(gw.set.size)] }); await saveCloudDB(b.client, db);
 }
