@@ -1,12 +1,13 @@
 const { ChannelType, PermissionFlagsBits } = require('discord.js');
 const { saveCloudDB } = require('./hafiza');
 
-const kufurler = ['amk', 'aq', 'oç', 'orospu', 'piç', 'sik', 'yarrak', 'göt', 'pezevenk'];
+const kufurler = ['amk', 'aq', 'oç', 'oc', 'orospu', 'piç', 'pic', 'sik', 'siktir', 'yarrak', 'yarak', 'göt', 'got', 'pezevenk', 'kahpe', 'ibne', 'puşt', 'pust', 'mk', 'sg'];
 const spamMap = new Map();
 
 async function handleSystemsMsg(m, db) {
   if (!db.sys) db.sys = { gorselCh: null, ozelSesCh: null, koruma: false, afk: {} };
-  const s = db.sys, low = m.content.toLowerCase();
+  const s = db.sys;
+  const low = m.content.toLocaleLowerCase('tr-TR');
 
   if (s.afk && s.afk[m.author.id]) {
     delete s.afk[m.author.id];
@@ -29,16 +30,18 @@ async function handleSystemsMsg(m, db) {
 
   if (s.gorselCh && m.channel.id === s.gorselCh) {
     const hasMedia = m.attachments.size > 0 || /https?:\/\/\S+\.(png|jpg|jpeg|gif|webp|mp4)/i.test(m.content);
-    if (!hasMedia && !m.member?.permissions.has(PermissionFlagsBits.ManageMessages)) {
+    if (!hasMedia) {
       await m.delete().catch(() => {});
       return m.channel.send('🖼️ <@' + m.author.id + '> bu kanala sadece **fotoğraf veya video** atılabilir!').then(x => setTimeout(() => x.delete().catch(() => {}), 3500));
     }
-    if (hasMedia) { await m.react('❤️').catch(() => {}); await m.react('🔥').catch(() => {}); }
+    await m.react('❤️').catch(() => {});
+    await m.react('🔥').catch(() => {});
   }
 
-  if (s.koruma && !m.member?.permissions.has(PermissionFlagsBits.ManageMessages)) {
+  if (s.koruma) {
     const isAd = /(discord\.gg\/|discord\.com\/invite\/|http:\/\/|https:\/\/)/i.test(low);
-    const isBad = kufurler.some(k => new RegExp('\\b' + k + '\\b', 'i').test(low));
+    const kelimeler = low.replace(/[^a-zçğıöşü0-9\s]/g, '').split(/\s+/);
+    const isBad = kelimeler.some(w => kufurler.some(k => w === k || (k.length >= 3 && w.startsWith(k))));
     const now = Date.now(), sp = spamMap.get(m.author.id) || [];
     const recent = sp.filter(t => now - t < 4000); recent.push(now); spamMap.set(m.author.id, recent);
     if (isAd || isBad || recent.length >= 5) {
