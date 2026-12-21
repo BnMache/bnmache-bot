@@ -5,6 +5,7 @@ const { loadCloudDB, saveCloudDB } = require('./hafiza');
 const { applyOtorol, handleOtorolCmd } = require('./otorol');
 const { handleGamesMsg, handleGamesCmd } = require('./oyunlar');
 const { handleSystemsMsg, handleJoinToCreate, handleSystemsCmd } = require('./sistemler');
+const { handleRadyoCmd } = require('./radyo');
 const askMache = require('./ai');
 
 const db = { yedekKanal: null, giris: null, cikis: null, tik: null, davetLog: null, ticketLog: null, ticketSayac: 0, otorol: null, oyun: null, sys: null, msgTotal: 0, msgDay: 0, voiceMins: 0, voiceDay: 0, voiceJoin: new Map(), invites: new Map(), userInvites: new Map(), sonHavuz: [], sonOdul: '', gwMap: new Map() };
@@ -23,11 +24,12 @@ client.on('interactionCreate', async i => {
   if (i.isStringSelectMenu() && i.customId === 'ticket_menu') return openTicket(i, i.values[0], db);
   if (i.isButton()) { if (i.customId.startsWith('trv_')) { const [, sec, dog] = i.customId.split('_'); return i.update({ content: sec === dog ? '🎉 Doğru cevap **' + i.user.username + '**!' : '❌ Yanlış cevap **' + i.user.username + '**!', components: [] }); } if (i.customId.startsWith('gw_')) return handleGwButton(i, db); if (i.customId === 'ticket_ac') return openTicket(i, 'Genel Destek', db); if (i.customId === 'ticket_kapat') { const tLog = db.ticketLog && i.guild.channels.cache.get(db.ticketLog); if (tLog) tLog.send({ embeds: [new EmbedBuilder().setColor('#ef4444').setTitle('🔒 Ticket Kapatıldı').setDescription('📍 Kanal: ' + i.channel.name + '\n🛡️ Kapatan: ' + LT + '@' + i.user.id + '>').setTimestamp()] }); await i.reply('🔒 Kapatılıyor...'); return setTimeout(() => i.channel.delete().catch(() => {}), 3000); } return; }
   if (!i.isChatInputCommand()) return;
+  if (await handleRadyoCmd(i)) return;
   if (await handleSystemsCmd(i, db)) return;
   if (await handleGamesCmd(i, db)) return;
   if (await handleOtorolCmd(i, db, KICK)) return;
   const c = i.commandName;
-  if (c === 'yardım') return i.reply({ content: 'Komutlar: `!mache`, `!afk`, `/gorsel-kanal-ayarla`, `/ozel-oda-ayarla`, `/koruma-ayarla`, `/bom-kanal-ayarla`, `/kelime-kanal-ayarla`, `/sayma-kanal-ayarla`, `/trivia`, `/yazı-tura`, `/8top`, `/otorol-ayarla`, `/çekiliş`, `/reroll`, `/drop`, `/çark`, `/ticket`, `/davet`, `/sunucuistatistik`, `/giriscikisayarla`, `/tikcarpi`, `/temizle`, `/kilit`, `/kilit-aç`, `/yasakla`', ephemeral: true });
+  if (c === 'yardım') return i.reply({ content: 'Komutlar: `!mache`, `!afk`, `/radyo`, `/radyo-dur`, `/gorsel-kanal-ayarla`, `/ozel-oda-ayarla`, `/koruma-ayarla`, `/bom-kanal-ayarla`, `/kelime-kanal-ayarla`, `/sayma-kanal-ayarla`, `/trivia`, `/yazı-tura`, `/8top`, `/otorol-ayarla`, `/çekiliş`, `/reroll`, `/drop`, `/çark`, `/ticket`, `/davet`, `/sunucuistatistik`, `/giriscikisayarla`, `/tikcarpi`, `/temizle`, `/kilit`, `/kilit-aç`, `/yasakla`', ephemeral: true });
   if (c === 'davet') { const u = i.options.getUser('kullanici') || i.user; return i.reply('📨 **' + u.username + '** Davet Sayısı: **' + (db.userInvites.get(u.id) || 0) + '**\n🌐 Site: ' + SITE + '\n🎮 IP: ' + IP); }
   if (c === 'davet-log-ayarla') { db.davetLog = i.options.getChannel('kanal').id; await saveCloudDB(client, db); return i.reply('✅ Davet log ayarlandı.'); }
   if (c === 'ticket-log-ayarla') { db.ticketLog = i.options.getChannel('kanal').id; await saveCloudDB(client, db); return i.reply('✅ Ticket log ayarlandı.'); }
