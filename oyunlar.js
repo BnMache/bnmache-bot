@@ -2,10 +2,10 @@ const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('
 const { saveCloudDB } = require('./hafiza');
 
 async function uretRastgeleSoru() {
-  const konular = ['Genel Kültür', 'Coğrafya', 'Tarih', 'Spor', 'Bilim', 'Sinema ve Oyun', 'Teknoloji', 'Hayvanlar Alemi'];
+  const konular = ['Türkiye Coğrafyası', 'Türk Tarihi', 'Genel Kültür', 'Spor', 'Bilim', 'Sinema ve Oyun', 'Teknoloji', 'Hayvanlar Alemi'];
   const konu = konular[Math.floor(Math.random() * konular.length)];
-  const modeller = ['gemini-3.5-flash-lite', 'gemini-2.5-flash'];
-  const istem = 'Konu: ' + konu + '. Türkçe, orta-kolay seviyede herkesin bilebileceği eğlenceli 1 adet bilgi yarışması sorusu üret. Şıklar en fazla 3 kelimelik kısa olsun. Sadece saf JSON döndür: {"s":"soru","a":["şık1","şık2","şık3","şık4"],"d":0}';
+  const modeller = ['gemini-3.5-flash-lite', 'gemini-3-flash', 'gemini-2.5-flash'];
+  const istem = 'Sadece Türkçe yaz. Konu: ' + konu + '. Herkesin bilebileceği orta-kolay seviyede 1 adet eğlenceli bilgi yarışması sorusu üret. Şıklar en fazla 3 kelimelik kısa olsun. Sadece saf JSON döndür: {"s":"soru","a":["şık1","şık2","şık3","şık4"],"d":0}';
 
   for (const model of modeller) {
     try {
@@ -14,7 +14,7 @@ async function uretRastgeleSoru() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ contents: [{ parts: [{ text: istem }] }] }),
-        signal: AbortSignal.timeout(3500)
+        signal: AbortSignal.timeout(8000)
       });
       const data = await r.json();
       const raw = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
@@ -25,14 +25,7 @@ async function uretRastgeleSoru() {
       }
     } catch (e) {}
   }
-
-  const otdb = await (await fetch(['https://opentdb', 'com/api', 'php?amount=1&difficulty=easy&type=multiple'].join('.'), { signal: AbortSignal.timeout(3000) })).json();
-  const item = otdb.results[0];
-  const decode = t => t.replace(/&quot;/g, '"').replace(/&#039;/g, "'").replace(/&amp;/g, '&');
-  const siklar = [...item.incorrect_answers.map(decode)];
-  const dogruIdx = Math.floor(Math.random() * 4);
-  siklar.splice(dogruIdx, 0, decode(item.correct_answer));
-  return { s: decode(item.question), a: siklar, d: dogruIdx };
+  throw new Error('Yapay zeka yanit vermedi');
 }
 
 async function handleGamesMsg(m, db) {
