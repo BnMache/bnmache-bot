@@ -2,9 +2,6 @@ const crypto = require('crypto');
 const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 const { saveCloudDB } = require('./hafiza');
 
-let sonYaziTura = '';
-let seriSayac = 0;
-
 const yedekSorular = [
   { s: 'Türkiye’nin yüzölçümü en büyük ili hangisidir?', a: ['Ankara', 'Konya', 'Sivas', 'Erzurum'], d: 1 },
   { s: 'Güneş sisteminde Dünya’ya en yakın gezegen hangisidir?', a: ['Mars', 'Venüs', 'Merkür', 'Jüpiter'], d: 1 },
@@ -87,11 +84,8 @@ async function handleGamesCmd(i, db) {
   if (c === 'kelime-kanal-ayarla') { db.oyun.kelCh = i.options.getChannel('kanal').id; db.oyun.kelSon = ''; db.oyun.kelSonUser = null; db.oyun.kelKullanilan = []; await saveCloudDB(i.client, db); await i.reply('🔤 **Kelime Türetme** kanalı ayarlandı! İlk kelimeyi yazarak başlatın.'); return true; }
   if (c === 'sayma-kanal-ayarla') { db.oyun.sayCh = i.options.getChannel('kanal').id; db.oyun.sayNo = 1; db.oyun.saySon = null; await saveCloudDB(i.client, db); await i.reply('🔢 **Sayı Sayma** kanalı ayarlandı! İlk sayı: **1**'); return true; }
   if (c === 'yazı-tura') {
-    let sonuc = crypto.randomInt(0, 2) === 0 ? 'YAZI' : 'TURA';
-    if (sonuc === sonYaziTura) { seriSayac++; } else { seriSayac = 1; }
-    if (seriSayac > 2) { sonuc = sonuc === 'YAZI' ? 'TURA' : 'YAZI'; seriSayac = 1; }
-    sonYaziTura = sonuc;
-    await i.reply('🪙 Para atıldı (%50 şans)... Sonuç: **' + sonuc + '**!');
+    const sonuc = crypto.randomInt(0, 2) === 0 ? 'YAZI' : 'TURA';
+    await i.reply('🪙 Para atıldı... Sonuç: **' + sonuc + '**!');
     return true;
   }
   if (c === '8top') { const cevaplar = ['Kesinlikle evet! 🎱', 'Büyük ihtimalle evet.', 'Şu an belirsiz, tekrar sor.', 'Hiç sanmıyorum... ❌', 'Kesinlikle hayır!']; await i.reply('🎱 **Soru:** ' + i.options.getString('soru') + '\n🔮 **Cevap:** ' + cevaplar[Math.floor(Math.random() * cevaplar.length)]); return true; }
