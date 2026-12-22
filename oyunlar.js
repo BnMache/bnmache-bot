@@ -1,31 +1,42 @@
 const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 const { saveCloudDB } = require('./hafiza');
 
+const yedekSorular = [
+  { s: 'Türkiye’nin yüzölçümü en büyük ili hangisidir?', a: ['Ankara', 'Konya', 'Sivas', 'Erzurum'], d: 1 },
+  { s: 'Güneş sisteminde Dünya’ya en yakın gezegen hangisidir?', a: ['Mars', 'Venüs', 'Merkür', 'Jüpiter'], d: 1 },
+  { s: 'Minecraft’ta Enderman’lerin gözüne bakmamak için kafamıza ne takarız?', a: ['Demir Kask', 'Oyulmuş Balkabağı', 'Kaplumbağa Kabuğu', 'Altın Kask'], d: 1 },
+  { s: 'İstiklal Marşı’mızın şairi kimdir?', a: ['Namık Kemal', 'Mehmet Akif Ersoy', 'Ziya Gökalp', 'Yahya Kemal'], d: 1 },
+  { s: 'Bir satranç tahtasında toplam kaç kare vardır?', a: ['32', '48', '64', '81'], d: 2 },
+  { s: 'Türkiye’nin en yüksek dağı hangisidir?', a: ['Erciyes', 'Uludağ', 'Ağrı Dağı', 'Kaçkar'], d: 2 },
+  { s: 'Ahtapotların kaç tane kalbi vardır?', a: ['1', '2', '3', '4'], d: 2 },
+  { s: 'Dünyanın en uzun nehri hangisidir?', a: ['Amazon', 'Nil', 'Fırat', 'Tuna'], d: 1 },
+  { s: 'Su deniz seviyesinde kaç santigrat derecede kaynar?', a: ['80°C', '90°C', '100°C', '110°C'], d: 2 },
+  { s: 'Periyodik tabloda Oksijenin simgesi nedir?', a: ['Ok', 'O', 'Ox', 'Os'], d: 1 }
+];
+
 async function uretRastgeleSoru() {
   const konular = ['Türkiye Coğrafyası', 'Türk Tarihi', 'Genel Kültür', 'Spor', 'Bilim', 'Sinema ve Oyun', 'Teknoloji', 'Hayvanlar Alemi'];
   const konu = konular[Math.floor(Math.random() * konular.length)];
-  const modeller = ['gemini-3.5-flash-lite', 'gemini-3-flash', 'gemini-2.5-flash'];
-  const istem = 'Sadece Türkçe yaz. Konu: ' + konu + '. Herkesin bilebileceği orta-kolay seviyede 1 adet eğlenceli bilgi yarışması sorusu üret. Şıklar en fazla 3 kelimelik kısa olsun. Sadece saf JSON döndür: {"s":"soru","a":["şık1","şık2","şık3","şık4"],"d":0}';
+  const istem = 'Sadece Türkçe yaz. Konu: ' + konu + '. Herkesin bilebileceği orta-kolay seviyede 1 adet bilgi yarışması sorusu üret. Şıklar en fazla 3 kelimelik kısa olsun. JSON şeması: {"s":"soru","a":["şık1","şık2","şık3","şık4"],"d":0}';
 
-  for (const model of modeller) {
-    try {
-      const url = ['https://generativelanguage', 'googleapis', 'com/v1beta/models/' + model + ':generateContent?key='].join('.') + process.env.GEMINI_API_KEY;
-      const r = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ contents: [{ parts: [{ text: istem }] }] }),
-        signal: AbortSignal.timeout(8000)
-      });
-      const data = await r.json();
-      const raw = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
-      const eslesme = raw.match(/\{[\s\S]*\}/);
-      if (eslesme) {
-        const obj = JSON.parse(eslesme[0]);
-        if (obj.s && Array.isArray(obj.a) && obj.a.length >= 4) return obj;
-      }
-    } catch (e) {}
-  }
-  throw new Error('Yapay zeka yanit vermedi');
+  try {
+    const url = ['https://generativelanguage', 'googleapis', 'com/v1beta/models/gemini-2.5-flash:generateContent?key='].join('.') + process.env.GEMINI_API_KEY;
+    const r = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: istem }] }],
+        generationConfig: { responseMimeType: 'application/json' }
+      }),
+      signal: AbortSignal.timeout(5000)
+    });
+    const data = await r.json();
+    const raw = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    const obj = JSON.parse(raw);
+    if (obj.s && Array.isArray(obj.a) && obj.a.length >= 4) return obj;
+  } catch (e) {}
+
+  return yedekSorular[Math.floor(Math.random() * yedekSorular.length)];
 }
 
 async function handleGamesMsg(m, db) {
@@ -75,25 +86,21 @@ async function handleGamesCmd(i, db) {
   if (c === '8top') { const cevaplar = ['Kesinlikle evet! 🎱', 'Büyük ihtimalle evet.', 'Şu an belirsiz, tekrar sor.', 'Hiç sanmıyorum... ❌', 'Kesinlikle hayır!']; await i.reply('🎱 **Soru:** ' + i.options.getString('soru') + '\n🔮 **Cevap:** ' + cevaplar[Math.floor(Math.random() * cevaplar.length)]); return true; }
   if (c === 'trivia') {
     await i.deferReply();
-    try {
-      const q = await uretRastgeleSoru();
-      const siklar = q.a.slice(0, 4).map(s => String(s).slice(0, 45));
-      const kilitliRow = new ActionRowBuilder().addComponents(siklar.map((sec, idx) => new ButtonBuilder().setCustomId('trv_' + idx + '_' + q.d).setLabel(sec).setStyle(ButtonStyle.Secondary).setDisabled(true)));
-      const acikRow = new ActionRowBuilder().addComponents(siklar.map((sec, idx) => new ButtonBuilder().setCustomId('trv_' + idx + '_' + q.d).setLabel(sec).setStyle(ButtonStyle.Primary).setDisabled(false)));
-      let kalan = 15;
-      await i.editReply({ embeds: [new EmbedBuilder().setColor('#f59e0b').setTitle('🧠 BİLGİ YARIŞMASI').setDescription('**Soru:** ' + q.s + '\n\n🔒 **Düşünme Süresi:** `' + kalan + ' saniye` sonra şıklar açılacak!')], components: [kilitliRow] });
-      const sayac = setInterval(async () => {
-        kalan -= 5;
-        if (kalan > 0) {
-          await i.editReply({ embeds: [new EmbedBuilder().setColor('#f59e0b').setTitle('🧠 BİLGİ YARIŞMASI').setDescription('**Soru:** ' + q.s + '\n\n🔒 **Düşünme Süresi:** `' + kalan + ' saniye` sonra şıklar açılacak!')], components: [kilitliRow] }).catch(() => {});
-        } else {
-          clearInterval(sayac);
-          await i.editReply({ embeds: [new EmbedBuilder().setColor('#22c55e').setTitle('🧠 BİLGİ YARIŞMASI').setDescription('**Soru:** ' + q.s + '\n\n🟢 **ŞIKLAR AÇILDI!** İlk doğru cevaba basan kazanır!')], components: [acikRow] }).catch(() => {});
-        }
-      }, 5000);
-    } catch (e) {
-      await i.editReply('⚠️ Bağlantı gecikti, tekrar `/trivia` yaz!');
-    }
+    const q = await uretRastgeleSoru();
+    const siklar = q.a.slice(0, 4).map(s => String(s).slice(0, 45));
+    const kilitliRow = new ActionRowBuilder().addComponents(siklar.map((sec, idx) => new ButtonBuilder().setCustomId('trv_' + idx + '_' + q.d).setLabel(sec).setStyle(ButtonStyle.Secondary).setDisabled(true)));
+    const acikRow = new ActionRowBuilder().addComponents(siklar.map((sec, idx) => new ButtonBuilder().setCustomId('trv_' + idx + '_' + q.d).setLabel(sec).setStyle(ButtonStyle.Primary).setDisabled(false)));
+    let kalan = 15;
+    await i.editReply({ embeds: [new EmbedBuilder().setColor('#f59e0b').setTitle('🧠 BİLGİ YARIŞMASI').setDescription('**Soru:** ' + q.s + '\n\n🔒 **Düşünme Süresi:** `' + kalan + ' saniye` sonra şıklar açılacak!')], components: [kilitliRow] });
+    const sayac = setInterval(async () => {
+      kalan -= 5;
+      if (kalan > 0) {
+        await i.editReply({ embeds: [new EmbedBuilder().setColor('#f59e0b').setTitle('🧠 BİLGİ YARIŞMASI').setDescription('**Soru:** ' + q.s + '\n\n🔒 **Düşünme Süresi:** `' + kalan + ' saniye` sonra şıklar açılacak!')], components: [kilitliRow] }).catch(() => {});
+      } else {
+        clearInterval(sayac);
+        await i.editReply({ embeds: [new EmbedBuilder().setColor('#22c55e').setTitle('🧠 BİLGİ YARIŞMASI').setDescription('**Soru:** ' + q.s + '\n\n🟢 **ŞIKLAR AÇILDI!** İlk doğru cevaba basan kazanır!')], components: [acikRow] }).catch(() => {});
+      }
+    }, 5000);
     return true;
   }
   return false;
