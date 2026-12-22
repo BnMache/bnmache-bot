@@ -88,14 +88,14 @@ async function handleGamesCmd(i, db) {
       const kilitliRow = new ActionRowBuilder().addComponents(siklar.map((sec, idx) => new ButtonBuilder().setCustomId('trv_' + idx + '_' + q.d).setLabel(sec).setStyle(ButtonStyle.Secondary).setDisabled(true)));
       const acikRow = new ActionRowBuilder().addComponents(siklar.map((sec, idx) => new ButtonBuilder().setCustomId('trv_' + idx + '_' + q.d).setLabel(sec).setStyle(ButtonStyle.Primary).setDisabled(false)));
       let kalan = 15;
-      await i.editReply({ embeds: [new EmbedBuilder().setColor('#f59e0b').setTitle('🧠 RASTGELE ZORLU TRIVIA • ÖDÜL: 2M 💰').setDescription('**Soru:** ' + q.s + '\n\n🔒 **Düşünme Süresi:** `' + kalan + ' saniye` sonra şıklar açılacak!')], components: [kilitliRow] });
+      await i.editReply({ embeds: [new EmbedBuilder().setColor('#f59e0b').setTitle('🧠 BİLGİ YARIŞMASI').setDescription('**Soru:** ' + q.s + '\n\n🔒 **Düşünme Süresi:** `' + kalan + ' saniye` sonra şıklar açılacak!')], components: [kilitliRow] });
       const sayac = setInterval(async () => {
         kalan -= 5;
         if (kalan > 0) {
-          await i.editReply({ embeds: [new EmbedBuilder().setColor('#f59e0b').setTitle('🧠 RASTGELE ZORLU TRIVIA • ÖDÜL: 2M 💰').setDescription('**Soru:** ' + q.s + '\n\n🔒 **Düşünme Süresi:** `' + kalan + ' saniye` sonra şıklar açılacak!')], components: [kilitliRow] }).catch(() => {});
+          await i.editReply({ embeds: [new EmbedBuilder().setColor('#f59e0b').setTitle('🧠 BİLGİ YARIŞMASI').setDescription('**Soru:** ' + q.s + '\n\n🔒 **Düşünme Süresi:** `' + kalan + ' saniye` sonra şıklar açılacak!')], components: [kilitliRow] }).catch(() => {});
         } else {
           clearInterval(sayac);
-          await i.editReply({ embeds: [new EmbedBuilder().setColor('#22c55e').setTitle('🧠 RASTGELE ZORLU TRIVIA • ÖDÜL: 1M 💰').setDescription('**Soru:** ' + q.s + '\n\n🟢 **ŞIKLAR AÇILDI!** İlk doğru cevaba basan 5M ödülü kapar!')], components: [acikRow] }).catch(() => {});
+          await i.editReply({ embeds: [new EmbedBuilder().setColor('#22c55e').setTitle('🧠 BİLGİ YARIŞMASI').setDescription('**Soru:** ' + q.s + '\n\n🟢 **ŞIKLAR AÇILDI!** İlk doğru cevaba basan kazanır!')], components: [acikRow] }).catch(() => {});
         }
       }, 5000);
     } catch (e) {
