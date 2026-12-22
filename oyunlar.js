@@ -38,11 +38,7 @@ function gonderGamble(client, db) {
   if (!db.oyun || !db.oyun.gambleCh) return;
   const ch = client.channels.cache.get(db.oyun.gambleCh);
   if (!ch) return;
-  const emb = new EmbedBuilder()
-    .setColor('#f59e0b')
-    .setTitle('🪙 YAZI - TURA İLE GAMBLE OYNATILIR!')
-    .setDescription('💰 **Minimum:** `1M`\n💎 **Maximum:** `10M`\n\n🎮 **Oyunda Göndermek İçin:** `/Pay BnMache`');
-  ch.send({ embeds: [emb] }).catch(() => {});
+  ch.send('🪙 **Yazı-Tura ile Gamble Oynatılır!** • Min: **1M** - Max: **10M** • `/Pay BnMache` (Parayı atınca etiket atın)').catch(() => {});
 }
 
 function startGambleLoop(client, db) {
