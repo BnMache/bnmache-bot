@@ -16,6 +16,7 @@ async function loadCloudDB(client, db) {
         db.giris = v.giris || null; db.cikis = v.cikis || null; db.tik = v.tik || null;
         db.davetLog = v.davetLog || null; db.ticketLog = v.ticketLog || null; db.ticketSayac = v.ticketSayac || 0;
         db.otorol = v.otorol || null; if (v.oyun) db.oyun = v.oyun; if (v.sys) db.sys = v.sys;
+        if (v.invStats) db.invStats = v.invStats; if (v.invitedBy) db.invitedBy = v.invitedBy;
         if (v.userInvites) db.userInvites = new Map(Object.entries(v.userInvites));
         if (v.cekilisler) {
           for (const [msgId, gw] of Object.entries(v.cekilisler)) {
@@ -37,6 +38,7 @@ async function saveCloudDB(client, db) {
   const payload = JSON.stringify({
     giris: db.giris, cikis: db.cikis, tik: db.tik, davetLog: db.davetLog, ticketLog: db.ticketLog,
     ticketSayac: db.ticketSayac || 0, otorol: db.otorol || null, oyun: db.oyun || null, sys: db.sys || null,
+    invStats: db.invStats || {}, invitedBy: db.invitedBy || {},
     userInvites: Object.fromEntries(db.userInvites), cekilisler: cekilisObj
   });
   const msgs = await ch.messages.fetch({ limit: 5 }).catch(() => null);
