@@ -42,7 +42,7 @@ function startGambleLoop(client, db) {
     const emb = new EmbedBuilder()
       .setColor('#f59e0b')
       .setTitle('🪙 YAZI - TURA İLE GAMBLE OYNATILIR!')
-      .setDescription('💰 **Minimum:** `1M`\n💎 **Maximum:** `10M`\n\n🎲 Şansını denemek için yetkililere ulaş veya **`/yazı-tura`** komutuyla atışını yap!');
+      .setDescription('💰 **Minimum:** `1M`\n💎 **Maximum:** `10M`\n\n🎮 **Oyunda Göndermek İçin:** `/Pay BnMache`');
     ch.send({ embeds: [emb] }).catch(() => {});
   }, 900000);
 }
@@ -87,7 +87,7 @@ async function handleGamesMsg(m, db) {
 async function handleGamesCmd(i, db) {
   if (!db.oyun) db.oyun = { bomCh: null, bomSayi: 1, bomSon: null, kelCh: null, kelSon: '', kelSonUser: null, kelKullanilan: [], sayCh: null, sayNo: 1, saySon: null, gambleCh: null };
   const c = i.commandName;
-  if (c === 'gamble-duyuru-ayarla') { db.oyun.gambleCh = i.options.getChannel('kanal').id; await saveCloudDB(i.client, db); await i.reply('✅ Her **15 dakikada bir** bu kanala **Yazı-Tura Gamble (Min 1M - Max 10M)** duyurusu atılacak!'); return true; }
+  if (c === 'gamble-duyuru-ayarla') { db.oyun.gambleCh = i.options.getChannel('kanal').id; await saveCloudDB(i.client, db); await i.reply('✅ Her **15 dakikada bir** bu kanala **Yazı-Tura Gamble (Min 1M - Max 10M • `/Pay BnMache`)** duyurusu atılacak!'); return true; }
   if (c === 'gamble-duyuru-kapat') { db.oyun.gambleCh = null; await saveCloudDB(i.client, db); await i.reply('🛑 Otomatik Gamble duyurusu durduruldu.'); return true; }
   if (c === 'bom-kanal-ayarla') { db.oyun.bomCh = i.options.getChannel('kanal').id; db.oyun.bomSayi = 1; db.oyun.bomSon = null; await saveCloudDB(i.client, db); await i.reply('💣 **BOM Oyunu** kanalı ayarlandı! İlk sayı: **1** (5 ve katlarında **BOM** yazın!)'); return true; }
   if (c === 'kelime-kanal-ayarla') { db.oyun.kelCh = i.options.getChannel('kanal').id; db.oyun.kelSon = ''; db.oyun.kelSonUser = null; db.oyun.kelKullanilan = []; await saveCloudDB(i.client, db); await i.reply('🔤 **Kelime Türetme** kanalı ayarlandı! İlk kelimeyi yazarak başlatın.'); return true; }
