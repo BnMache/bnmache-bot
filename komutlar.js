@@ -3,7 +3,8 @@ const { SlashCommandBuilder, PermissionFlagsBits, ChannelType } = require('disco
 module.exports = [
   new SlashCommandBuilder().setName('yardım').setDescription('Komutları gösterir'),
   new SlashCommandBuilder().setName('sunucuistatistik').setDescription('Detaylı sunucu bilgileri'),
-  new SlashCommandBuilder().setName('davet').setDescription('Davet sayın ve linkler').addUserOption(o => o.setName('kullanici').setDescription('Üye')),
+  new SlashCommandBuilder().setName('davet').setDescription('Detaylı davet istatistiklerini gösterir').addUserOption(o => o.setName('kullanici').setDescription('Üye')),
+  new SlashCommandBuilder().setName('davet-bonus').setDescription('Üyeye bonus davet ekler veya çıkarır').addUserOption(o => o.setName('kullanici').setDescription('Üye').setRequired(true)).addIntegerOption(o => o.setName('adet').setDescription('Örn: 5 veya -2').setRequired(true)).setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
   new SlashCommandBuilder().setName('gamble-duyuru-ayarla').setDescription('Her 15 dk da bir Yazı-Tura Gamble duyurusu atar').addChannelOption(o => o.setName('kanal').setDescription('Sohbet kanalı').setRequired(true)).setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
   new SlashCommandBuilder().setName('gamble-duyuru-kapat').setDescription('15 dakikalık otomatik Gamble duyurusunu kapatır').setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
   new SlashCommandBuilder().setName('radyo').setDescription('Bulunduğun ses kanalında 7/24 radyo açar').addStringOption(o => o.setName('istasyon').setDescription('Müzik türü seç').setRequired(true).addChoices({ name: '🎧 Lo-Fi Chill', value: 'lofi' }, { name: '🎮 Gaming & Synthwave', value: 'oyun' }, { name: '🔥 Hit Pop', value: 'pop' }, { name: '🇹🇷 Türkçe Slow', value: 'turkce' })),
