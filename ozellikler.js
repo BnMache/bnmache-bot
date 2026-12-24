@@ -24,12 +24,22 @@ function gwRow(cnt, dis = false) {
 async function openTicket(i, tur, db) {
   const existing = i.guild.channels.cache.find(c => c.topic === 'ticket-' + i.user.id);
   if (existing) return i.reply({ content: '❌ Zaten açık bir talebin var: ' + LT + '#' + existing.id + '>', ephemeral: true });
-  db.ticketSayac = (db.ticketSayac || 0) + 1; saveCloudDB(i.client, db);
+  db.ticketSayac = (db.ticketSayac || 0) + 1;
   const slug = tur.toLowerCase().replace(/ı/g, 'i').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ş/g, 's').replace(/ö/g, 'o').replace(/ç/g, 'c').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-  const ch = await i.guild.channels.create({ name: 'ticket-' + db.ticketSayac + '-' + slug, type: ChannelType.GuildText, topic: 'ticket-' + i.user.id, permissionOverwrites: [{ id: i.guild.id, deny: [PermissionFlagsBits.ViewChannel] }, { id: i.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages] }] });
+  const ch = await i.guild.channels.create({
+    name: 'ticket-' + db.ticketSayac + '-' + slug,
+    type: ChannelType.GuildText,
+    topic: 'ticket-' + i.user.id,
+    permissionOverwrites: [
+      { id: i.guild.id, deny: [PermissionFlagsBits.ViewChannel] },
+      { id: i.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.AttachFiles] },
+      { id: i.client.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.EmbedLinks, PermissionFlagsBits.ManageChannels] }
+    ]
+  });
   await ch.send({ content: LT + '@' + i.user.id + '>', embeds: [new EmbedBuilder().setColor('#5865F2').setTitle('🎫 ' + tur).setDescription('Merhaba ' + LT + '@' + i.user.id + '>, talebin açıldı! Yetkililer ilgilenecektir.')], components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('ticket_kapat').setLabel('🔒 Talebi Kapat').setStyle(ButtonStyle.Danger))] });
-  const tLog = db.ticketLog && i.guild.channels.cache.get(db.ticketLog);
-  if (tLog) tLog.send({ embeds: [new EmbedBuilder().setColor('#38bdf8').setTitle('🎫 Ticket Açıldı').setDescription('👤 **Açan:** ' + LT + '@' + i.user.id + '>\n📂 **Tür:** ' + tur + '\n📍 **Kanal:** ' + LT + '#' + ch.id + '>').setTimestamp()] });
+  const tLog = db.ticketLog && (i.guild.channels.cache.get(db.ticketLog) || await i.guild.channels.fetch(db.ticketLog).catch(() => null));
+  if (tLog) tLog.send({ embeds: [new EmbedBuilder().setColor('#38bdf8').setTitle('🎫 Ticket Açıldı').setDescription('👤 **Açan:** ' + LT + '@' + i.user.id + '>\n📂 **Tür:** ' + tur + '\n📍 **Kanal:** ' + LT + '#' + ch.id + '>').setTimestamp()] }).catch(() => {});
+  saveCloudDB(i.client, db);
   return i.reply({ content: '✅ Talebin açıldı: ' + LT + '#' + ch.id + '>', ephemeral: true });
 }
 
@@ -86,4 +96,65 @@ async function sendTicketPanel(i) {
   return i.reply({ content: '✅ Ticket paneli kuruldu!', ephemeral: true });
 }
 
-module.exports = { openTicket, handleCekilis, handleGwButton, checkGiveaways, sendTicketPanel };
+async function handleToplulukCmd(i, db) {
+  const c = i.commandName;
+  if (c === 'anket') {
+    const soru = i.options.getString('soru');
+    const secenekler = [
+      i.options.getString('secenek1'),
+      i.options.getString('secenek2'),
+      i.options.getString('secenek3'),
+      i.options.getString('secenek4')
+    ].filter(Boolean);
+    const emojiler = ['1️⃣', '2️⃣', '3️⃣', '4️⃣'];
+    const desc = secenekler.map((s, idx) => emojiler[idx] + ' ' + s).join('\n\n');
+    const emb = new EmbedBuilder()
+      .setColor('#38bdf8')
+      .setAuthor({ name: i.user.username + ' • Anket Başlattı', iconURL: i.user.displayAvatarURL({ dynamic: true }) })
+      .setTitle('📊 ' + soru)
+      .setDescription(desc)
+      .setFooter({ text: 'Oy vermek için aşağıdaki emojilere tıkla!' })
+      .setTimestamp();
+    const msg = await i.reply({ embeds: [emb], fetchReply: true });
+    for (let idx = 0; idx < secenekler.length; idx++) {
+      await msg.react(emojiler[idx]).catch(() => {});
+    }
+    return true;
+  }
+  if (c === 'oneri') {
+    const fikir = i.options.getString('fikir');
+    const hedef = (db.oneriCh && (i.guild.channels.cache.get(db.oneriCh) || await i.guild.channels.fetch(db.oneriCh).catch(() => null))) || i.channel;
+    const emb = new EmbedBuilder()
+      .setColor('#22c55e')
+      .setAuthor({ name: i.user.username + ' • Yeni Öneri', iconURL: i.user.displayAvatarURL({ dynamic: true }) })
+      .setDescription('💡 ' + fikir)
+      .setFooter({ text: 'Beğendiysen 👍, beğenmediysen 👎 tepkisi bırak!' })
+      .setTimestamp();
+    if (hedef.id === i.channel.id) {
+      const msg = await i.reply({ embeds: [emb], fetchReply: true });
+      await msg.react('👍').catch(() => {});
+      await msg.react('👎').catch(() => {});
+    } else {
+      const msg = await hedef.send({ embeds: [emb] }).catch(() => null);
+      if (!msg) {
+        await i.reply({ content: '❌ Öneri kanalına mesaj gönderilemedi. Yetkileri kontrol edin.', ephemeral: true });
+        return true;
+      }
+      await msg.react('👍').catch(() => {});
+      await msg.react('👎').catch(() => {});
+      await i.reply({ content: '✅ Önerin oylamaya açıldı: ' + LT + '#' + hedef.id + '>', ephemeral: true });
+    }
+    return true;
+  }
+  if (c === 'oneri-kanal-ayarla') {
+    await i.deferReply({ ephemeral: true });
+    const ch = i.options.getChannel('kanal');
+    db.oneriCh = ch.id;
+    await saveCloudDB(i.client, db);
+    await i.editReply('✅ Öneri kanalı ' + LT + '#' + ch.id + '> olarak ayarlandı! Artık `/oneri` mesajları buraya düşecek.');
+    return true;
+  }
+  return false;
+}
+
+module.exports = { openTicket, handleCekilis, handleGwButton, checkGiveaways, sendTicketPanel, handleToplulukCmd };
