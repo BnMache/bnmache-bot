@@ -49,4 +49,5 @@ module.exports = [
   new SlashCommandBuilder().setName('kilit').setDescription('Kanalı kilitler').setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels),
   new SlashCommandBuilder().setName('kilit-aç').setDescription('Kilidi açar').setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels),
   new SlashCommandBuilder().setName('yasakla').setDescription('Üyeyi banlar').addUserOption(o => o.setName('kullanici').setDescription('Üye').setRequired(true)).setDefaultMemberPermissions(PermissionFlagsBits.BanMembers)
+  new SlashCommandBuilder().setName('log-ayarla').setDescription('Sistem log kanallarını ayarlar').setDefaultMemberPermissions(PermissionFlagsBits.Administrator).addStringOption(o => o.setName('kategori').setDescription('Log kategorisi').setRequired(true).addChoices({ name: 'Seviye Log', value: 'seviye' }, { name: 'Ticket Log', value: 'ticket' }, { name: 'Davet Log', value: 'davet' })).addChannelOption(o => o.setName('kanal').setDescription('Log kanalı').addChannelTypes(...TEXT_TYPES).setRequired(true)),
 ];
