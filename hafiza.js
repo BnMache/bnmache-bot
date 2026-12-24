@@ -50,17 +50,22 @@ async function readBackupMessage(msg) {
   return null;
 }
 
+async function findOrCreateBackupChannel(guild) {
+  let ch = guild.channels.cache.find(c => c.name === YEDEK_KANAL_ADI && c.type === ChannelType.GuildText);
+  if (!ch) {
+    ch = await guild.channels.create({
+      name: YEDEK_KANAL_ADI,
+      type: ChannelType.GuildText,
+      permissionOverwrites: [{ id: guild.id, deny: [PermissionFlagsBits.ViewChannel] }]
+    }).catch(() => null);
+  }
+  return ch;
+}
+
 async function loadCloudDB(client, db) {
   let loaded = false;
   for (const g of client.guilds.cache.values()) {
-    let ch = g.channels.cache.find(c => c.name === YEDEK_KANAL_ADI && c.type === ChannelType.GuildText);
-    if (!ch) {
-      ch = await g.channels.create({
-        name: YEDEK_KANAL_ADI,
-        type: ChannelType.GuildText,
-        permissionOverwrites: [{ id: g.id, deny: [PermissionFlagsBits.ViewChannel] }]
-      }).catch(() => null);
-    }
+    const ch = await findOrCreateBackupChannel(g);
     if (!ch) continue;
     if (!db.yedekKanal) db.yedekKanal = ch.id;
     const msgs = await ch.messages.fetch({ limit: 10 }).catch(() => null);
@@ -83,9 +88,18 @@ async function loadCloudDB(client, db) {
 }
 
 async function writeCloudDB(client, db) {
-  if (!db.yedekKanal) return;
+  if (!db.yedekKanal) {
+    for (const g of client.guilds.cache.values()) {
+      const found = await findOrCreateBackupChannel(g);
+      if (found) {
+        db.yedekKanal = found.id;
+        break;
+      }
+    }
+  }
+  if (!db.yedekKanal) return false;
   const ch = client.channels.cache.get(db.yedekKanal) || await client.channels.fetch(db.yedekKanal).catch(() => null);
-  if (!ch) return;
+  if (!ch) return false;
   const cekilisObj = {};
   for (const [msgId, gw] of db.gwMap.entries()) {
     if (!gw.bitti) {
@@ -116,22 +130,29 @@ async function writeCloudDB(client, db) {
     statDate: db.statDate || new Date().toISOString().slice(0, 10),
     cekilisler: cekilisObj
   });
-  const file = new AttachmentBuilder(Buffer.from(payload, 'utf-8'), { name: YEDEK_DOSYA_ADI });
-  const body = { content: '📦 BnMache Bulut Hafıza Yedeği (Otomatik)', files: [file], attachments: [] };
+  const makeFile = () => new AttachmentBuilder(Buffer.from(payload, 'utf-8'), { name: YEDEK_DOSYA_ADI });
+  const content = '📦 BnMache Bulut Hafıza Yedeği (Otomatik)';
   const msgs = await ch.messages.fetch({ limit: 10 }).catch(() => null);
   const son = msgs && msgs.find(m => m.author.id === client.user.id && (m.attachments.some(a => a.name === YEDEK_DOSYA_ADI) || m.content.trim().startsWith('{')));
   if (son) {
-    await son.edit(body).catch(async () => {
-      await ch.send({ content: body.content, files: [file] }).catch(err => console.error('Hafiza kaydetme hatasi:', err.message));
-    });
-  } else {
-    await ch.send({ content: body.content, files: [file] }).catch(err => console.error('Hafiza olusturma hatasi:', err.message));
+    const edited = await son.edit({ content, files: [makeFile()], attachments: [] }).then(() => true).catch(() => false);
+    if (edited) return true;
   }
+  return await ch.send({ content, files: [makeFile()] }).then(() => true).catch(err => {
+    console.error('Hafiza kaydetme hatasi:', err.message);
+    return false;
+  });
 }
 
 function saveCloudDB(client, db) {
-  saveQueue = saveQueue.then(() => writeCloudDB(client, db)).catch(err => console.error('Hafiza kuyruk hatasi:', err.message));
-  return saveQueue;
+  const op = saveQueue
+    .then(() => writeCloudDB(client, db))
+    .catch(err => {
+      console.error('Hafiza kuyruk hatasi:', err.message);
+      return false;
+    });
+  saveQueue = op.then(() => {});
+  return op;
 }
 
 module.exports = { loadCloudDB, saveCloudDB };

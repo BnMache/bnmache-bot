@@ -18,10 +18,15 @@ function calcNet(st) {
 
 async function getChannelSafe(guild, id) {
   if (!id || !guild) return null;
-  return guild.channels.cache.get(id) || await guild.channels.fetch(id).catch(() => null);
+  const ch = guild.channels.cache.get(id) || await guild.channels.fetch(id).catch(() => null);
+  if (!ch || typeof ch.isTextBased !== 'function' || !ch.isTextBased() || typeof ch.send !== 'function') {
+    return null;
+  }
+  return ch;
 }
 
 async function trackInviteJoin(member, db) {
+  const hadCache = db.invites.has(member.guild.id);
   const oldInvs = db.invites.get(member.guild.id) || new Map();
   const newInvs = await member.guild.invites.fetch().catch(err => {
     console.error('Davet listesi alinamadi (Sunucuyu Yonet izni gerekebilir):', err.message);
@@ -29,8 +34,10 @@ async function trackInviteJoin(member, db) {
   });
   if (!newInvs) return;
 
-  const used = newInvs.find(x => (oldInvs.get(x.code) || 0) < x.uses);
   db.invites.set(member.guild.id, new Map(newInvs.map(x => [x.code, x.uses])));
+  if (!hadCache) return;
+
+  const used = newInvs.find(x => (oldInvs.get(x.code) || 0) < x.uses);
   if (!used || !used.inviter) return;
 
   const inviterId = used.inviter.id;
@@ -118,36 +125,72 @@ async function handleDavetCmd(i, db) {
   }
   if (c === 'davet-log-ayarla') {
     await i.deferReply({ ephemeral: true });
-    if (!i.memberPermissions?.has(PermissionFlagsBits.ManageGuild) && !i.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
+    if (!i.guild) {
+      await i.editReply('❌ Bu komut yalnızca bir sunucuda kullanılabilir.');
+      return true;
+    }
+    const memberPerms = i.memberPermissions || i.member?.permissions;
+    if (!memberPerms?.has(PermissionFlagsBits.ManageGuild) && !memberPerms?.has(PermissionFlagsBits.Administrator)) {
       await i.editReply('❌ Bu komutu kullanmak için **Sunucuyu Yönet** veya **Yönetici** iznine sahip olmalısın.');
       return true;
     }
-    const ch = i.options.getChannel('kanal');
-    if (!ch || !ch.isTextBased()) {
+    const secilen = i.options.getChannel('kanal');
+    if (!secilen) {
       await i.editReply('❌ Lütfen geçerli bir **metin kanalı** seç.');
       return true;
     }
-    const botPerms = ch.permissionsFor(i.guild.members.me);
+    const ch = await getChannelSafe(i.guild, secilen.id);
+    if (!ch) {
+      await i.editReply('❌ Seçilen kanala erişilemiyor veya geçerli bir **metin kanalı** değil.');
+      return true;
+    }
+    const botMember = i.guild.members.me || await i.guild.members.fetchMe().catch(() => null);
+    if (!botMember) {
+      await i.editReply('❌ Botun sunucu üyelik bilgileri alınamadı. Lütfen birkaç saniye sonra tekrar dene.');
+      return true;
+    }
+    const botPerms = typeof ch.permissionsFor === 'function' ? ch.permissionsFor(botMember) : null;
     const eksik = [];
     if (!botPerms?.has(PermissionFlagsBits.ViewChannel)) eksik.push('Kanalı Gör');
-    if (!botPerms?.has(PermissionFlagsBits.SendMessages)) eksik.push('Mesaj Gönder');
+    if (typeof ch.isThread === 'function' && ch.isThread()) {
+      if (!botPerms?.has(PermissionFlagsBits.SendMessagesInThreads)) eksik.push('Alt Başlıklarda Mesaj Gönder');
+    } else {
+      if (!botPerms?.has(PermissionFlagsBits.SendMessages)) eksik.push('Mesaj Gönder');
+    }
     if (!botPerms?.has(PermissionFlagsBits.EmbedLinks)) eksik.push('Bağlantı Yerleştir');
     if (eksik.length) {
       await i.editReply('❌ ' + LT + '#' + ch.id + '> kanalında şu bot izinleri eksik: **' + eksik.join(', ') + '**');
       return true;
     }
     db.davetLog = ch.id;
-    await saveCloudDB(i.client, db);
+    const saved = await saveCloudDB(i.client, db);
+    const guildPerm = botMember.permissions?.has(PermissionFlagsBits.ManageGuild);
+    if (guildPerm && !db.invites.has(i.guild.id)) {
+      const invs = await i.guild.invites.fetch().catch(err => {
+        console.error('Davet onbellegi doldurulamadi:', err.message);
+        return null;
+      });
+      if (invs) db.invites.set(i.guild.id, new Map(invs.map(v => [v.code, v.uses])));
+    }
     const testEmb = new EmbedBuilder()
       .setColor('#22c55e')
       .setTitle('✅ Davet Log Kanalı Aktif!')
       .setDescription('Bu kanal **BnMache Davet Log** kanalı olarak ayarlandı.\nYeni katılımlar, sahte hesap uyarıları ve davet ayrılmaları burada gösterilecek.')
       .setFooter({ text: 'Ayarlayan: ' + i.user.username })
       .setTimestamp();
-    const sent = await ch.send({ embeds: [testEmb] }).then(() => true).catch(() => false);
-    const guildPerm = i.guild.members.me?.permissions?.has(PermissionFlagsBits.ManageGuild);
-    const uyari = guildPerm ? '' : '\n⚠️ Not: Davetleri takip edebilmem için bana **Sunucuyu Yönet** izni vermeyi unutma!';
-    await i.editReply((sent ? '✅ Davet log kanalı ' + LT + '#' + ch.id + '> olarak ayarlandı ve test mesajı gönderildi!' : '✅ Davet log kanalı ' + LT + '#' + ch.id + '> olarak kaydedildi ancak test mesajı gönderilemedi.') + uyari);
+    let sendErr = null;
+    const sent = await ch.send({ embeds: [testEmb] }).then(() => true).catch(err => {
+      sendErr = err;
+      console.error('Davet log test mesaji gonderilemedi:', err.message);
+      return false;
+    });
+    const uyarilar = [];
+    if (!guildPerm) uyarilar.push('⚠️ Not: Davetleri takip edebilmem için bana **Sunucuyu Yönet** izni vermeyi unutma!');
+    if (!saved) uyarilar.push('⚠️ Uyarı: Ayar bulut hafıza kanalına kaydedilemedi; bot yeniden başlatılırsa sıfırlanabilir.');
+    const sonuc = sent
+      ? '✅ Davet log kanalı ' + LT + '#' + ch.id + '> olarak ayarlandı ve test mesajı gönderildi!'
+      : '⚠️ Davet log kanalı ' + LT + '#' + ch.id + '> olarak ayarlandı ancak test mesajı gönderilemedi.' + (sendErr?.message ? ' (' + String(sendErr.message).slice(0, 120) + ')' : '');
+    await i.editReply(sonuc + (uyarilar.length ? '\n' + uyarilar.join('\n') : ''));
     return true;
   }
   if (c === 'davet-log-kapat') {
