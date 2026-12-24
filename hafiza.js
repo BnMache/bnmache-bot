@@ -10,6 +10,7 @@ function applyParsedData(v, db) {
   db.tik = v.tik || null;
   db.davetLog = v.davetLog || null;
   db.ticketLog = v.ticketLog || null;
+  db.seviyeLog = v.seviyeLog || null;
   db.ticketSayac = v.ticketSayac || 0;
   db.otorol = v.otorol || null;
   db.oneriCh = v.oneriCh || null;
@@ -112,6 +113,7 @@ async function writeCloudDB(client, db) {
     tik: db.tik || null,
     davetLog: db.davetLog || null,
     ticketLog: db.ticketLog || null,
+    seviyeLog: db.seviyeLog || null,
     ticketSayac: db.ticketSayac || 0,
     otorol: db.otorol || null,
     oneriCh: db.oneriCh || null,

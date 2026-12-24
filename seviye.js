@@ -47,6 +47,19 @@ async function addXP(m, db) {
       .setColor('#a855f7')
       .setDescription('🎉 Tebrikler ' + LT + '@' + m.author.id + '>! **Seviye ' + cur.lvl + '** oldun!' + rolNot);
     m.channel.send({ embeds: [emb], allowedMentions: { users: [] } }).catch(() => {});
+    
+    if (db.seviyeLog) {
+      const logCh = m.guild.channels.cache.get(db.seviyeLog) || await m.guild.channels.fetch(db.seviyeLog).catch(() => null);
+      if (logCh) {
+        const logEmb = new EmbedBuilder()
+          .setColor('#a855f7')
+          .setTitle('⭐ Seviye Atlandı')
+          .setDescription('👤 Üye: ' + LT + '@' + m.author.id + '>\n📈 Yeni Seviye: **' + cur.lvl + '**')
+          .setTimestamp();
+        logCh.send({ embeds: [logEmb] }).catch(() => {});
+      }
+    }
+
     await saveCloudDB(m.client, db);
     lastSaveTime = now;
   } else if (now - lastSaveTime > 45000) {
@@ -92,6 +105,17 @@ function showLeaderboard(i, db, tip) {
 
 async function handleSeviyeCmd(i, db) {
   const c = i.commandName;
+  if (c === 'log-ayarla') {
+    await i.deferReply({ ephemeral: true });
+    const kat = i.options.getString('kategori');
+    const ch = i.options.getChannel('kanal');
+    if (kat === 'seviye') db.seviyeLog = ch.id;
+    else if (kat === 'ticket') db.ticketLog = ch.id;
+    else if (kat === 'davet') db.davetLog = ch.id;
+    await saveCloudDB(i.client, db);
+    await i.editReply('✅ ' + kat.toUpperCase() + ' log kanalı ' + LT + '#' + ch.id + '> olarak ayarlandı!');
+    return true;
+  }
   if (c === 'seviye') {
     const u = i.options.getUser('kullanici') || i.user;
     const cur = (db.xp && db.xp.get(u.id)) || { xp: 0, lvl: 1, msg: 0 };
