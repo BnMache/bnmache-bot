@@ -13,12 +13,16 @@ function parseSure(str) {
 }
 
 async function sendTicketPanel(i) {
-  const icon = i.client.user.displayAvatarURL({ dynamic: true, size: 256 });
-  const emb = new EmbedBuilder().setColor('#0ea5e9').setAuthor({ name: 'BnMache • Destek Sistemi', iconURL: icon }).setThumbnail(icon).setTitle('🎫 Destek Talebi Oluştur').setDescription('Bir sorununuz mu var veya yardıma mı ihtiyacınız var?\nAşağıdaki butonu veya menüyü kullanarak destek talebi açabilirsiniz.\n\n**Her kullanıcı aynı anda yalnızca 1 açık ticket bulundurabilir.**').setFooter({ text: 'BnMache Destek Paneli' });
-  const btnRow = new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('ticket_ac').setLabel('Genel Ticket Oluştur').setEmoji('📩').setStyle(ButtonStyle.Primary));
-  const menuRow = new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId('ticket_menu').setPlaceholder('🎫 Ticket türü seç').addOptions([{ label: 'Genel Destek', description: 'Sorularınız ve genel yardım', value: 'Genel Destek', emoji: '💬' }, { label: 'Ödül & Çekiliş', description: 'Etkinlik ödülü teslimatı', value: 'Ödül & Çekiliş', emoji: '🎁' }, { label: 'Şikayet & Bildiri', description: 'Kural ihlali veya hata bildirimi', value: 'Şikayet & Bildiri', emoji: '⚠️' }]));
-  await i.channel.send({ embeds: [emb], components: [btnRow, menuRow] });
-  return i.reply({ content: '✅ Yeni BnMache Ticket paneli kuruldu!', ephemeral: true });
+  try {
+    const icon = i.client.user.displayAvatarURL({ size: 256 });
+    const emb = new EmbedBuilder().setColor('#0ea5e9').setAuthor({ name: 'BnMache • Destek Sistemi', iconURL: icon }).setThumbnail(icon).setTitle('🎫 Destek Talebi Oluştur').setDescription('Bir sorununuz mu var veya yardıma mı ihtiyacınız var?\nAşağıdaki butonu veya menüyü kullanarak destek talebi açabilirsiniz.\n\n**Her kullanıcı aynı anda yalnızca 1 açık ticket bulundurabilir.**').setFooter({ text: 'BnMache Destek Paneli' });
+    const btnRow = new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('ticket_ac').setLabel('Genel Ticket Oluştur').setEmoji('📩').setStyle(ButtonStyle.Primary));
+    const menuRow = new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId('ticket_menu').setPlaceholder('🎫 Ticket türü seç').addOptions([{ label: 'Genel Destek', description: 'Sorularınız ve genel yardım', value: 'Genel Destek', emoji: '💬' }, { label: 'Ödül & Çekiliş', description: 'Etkinlik ödülü teslimatı', value: 'Ödül & Çekiliş', emoji: '🎁' }, { label: 'Şikayet & Bildiri', description: 'Kural ihlali veya hata bildirimi', value: 'Şikayet & Bildiri', emoji: '⚠️' }]));
+    await i.channel.send({ embeds: [emb], components: [btnRow, menuRow] });
+    return i.reply({ content: '✅ Yeni BnMache Ticket paneli kuruldu!', ephemeral: true });
+  } catch (err) {
+    return i.reply({ content: '❌ Hata: `' + err.message + '` (Botun bu kanalda Mesaj Gönder & Embed Bağlantısı yetkisini kontrol et!)', ephemeral: true });
+  }
 }
 
 async function openTicket(i, tur, db) {
