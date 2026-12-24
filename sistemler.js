@@ -9,6 +9,11 @@ async function handleSystemsMsg(m, db) {
   const s = db.sys;
   const low = m.content.toLocaleLowerCase('tr-TR');
 
+  if ((low.includes('@everyone') || low.includes('@here')) && !m.member?.permissions.has(PermissionFlagsBits.MentionEveryone)) {
+    await m.delete().catch(() => {});
+    return m.channel.send('🚫 <@' + m.author.id + '> `@everyone` ve `@here` etiketlerini kullanamazsın!').then(x => setTimeout(() => x.delete().catch(() => {}), 3500));
+  }
+
   if (s.afk && s.afk[m.author.id]) {
     delete s.afk[m.author.id];
     m.member?.setNickname(m.member.displayName.replace(/^\[AFK\]\s*/, '')).catch(() => {});
@@ -21,7 +26,7 @@ async function handleSystemsMsg(m, db) {
     }
   }
   if (low.startsWith('!afk')) {
-    const sebep = m.content.slice(4).trim() || 'Belirtilmedi';
+    const sebep = m.content.slice(4).trim().replace(/@(everyone|here)/gi, '') || 'Belirtilmedi';
     s.afk[m.author.id] = sebep;
     m.member?.setNickname('[AFK] ' + m.member.displayName).catch(() => {});
     await saveCloudDB(m.client, db);
