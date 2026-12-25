@@ -1,6 +1,5 @@
 const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, PermissionFlagsBits, Routes, AttachmentBuilder } = require('discord.js');
 const { saveCloudDB } = require('./hafiza');
-const fs = require('fs');
 const LT = String.fromCharCode(60);
 
 const OWNER_ID = process.env.OWNER_ID || '1544362764192186419';
@@ -14,66 +13,6 @@ function isVip(guildId, db) {
     return false;
   }
   return true;
-}
-
-async function sendVipWebhook(channel, options, db) {
-  try {
-    if (!channel || !channel.guild) return await channel.send(options);
-    const vipActive = isVip(channel.guild.id, db);
-    if (!vipActive) {
-      return await channel.send(options);
-    }
-
-    const me = channel.guild.members.me;
-    if (!me || !channel.permissionsFor(me)?.has(PermissionFlagsBits.ManageWebhooks)) {
-      return await channel.send(options);
-    }
-
-    let base64Logo = null;
-    try {
-      if (fs.existsSync('./vip-logo.png')) {
-        base64Logo = 'data:image/png;base64,' + fs.readFileSync('./vip-logo.png', 'base64');
-      }
-    } catch (e) {}
-
-    let webhooks = await channel.fetchWebhooks().catch(() => null);
-    let webhook = webhooks?.find(w => w.name === '👑 BnMache VIP' && w.owner?.id === channel.client.user.id);
-
-    if (!webhook) {
-      webhook = await channel.createWebhook({
-        name: '👑 BnMache VIP',
-        avatar: base64Logo || undefined,
-        reason: 'BnMache VIP Webhook System'
-      }).catch(err => {
-        console.error('Webhook create error:', err);
-        return null;
-      });
-    } else if (!webhook.avatar && base64Logo) {
-      await webhook.edit({ avatar: base64Logo }).catch(() => {});
-    } else if (webhook && base64Logo) {
-      await webhook.edit({ avatar: base64Logo }).catch(() => {});
-    }
-
-    if (!webhook) {
-      return await channel.send(options);
-    }
-
-    const webhookOptions = {
-      username: '👑 BnMache VIP',
-      avatarURL: webhook.avatarURL() || undefined,
-      ...options
-    };
-
-    return await webhook.send(webhookOptions);
-  } catch (err) {
-    console.error('VIP Webhook Error:', err);
-    try {
-      return await channel.send(options);
-    } catch (fallbackErr) {
-      console.error('Channel send fallback error:', fallbackErr);
-      return null;
-    }
-  }
 }
 
 async function updateGuildVipStatus(client, guildId, active, db) {
@@ -380,7 +319,7 @@ async function handleVipCmd(i, db) {
       if (gorsel) emb.setImage(gorsel.url);
       
       const payload = { content: '@everyone', embeds: [emb] };
-      await sendVipWebhook(i.channel, payload, db);
+      await i.channel.send(payload);
       await i.reply({ content: '✅ Duyuru yapıldı!', ephemeral: true });
       return true;
     }
@@ -500,7 +439,7 @@ async function handleVipMsg(m, db) {
         .setTimestamp();
 
       await statusMsg.delete().catch(() => {});
-      await sendVipWebhook(m.channel, { embeds: [emb], files: [attachment] }, db);
+      await m.channel.send({ embeds: [emb], files: [attachment], allowedMentions: { repliedUser: false } });
     } catch (err) {
       console.error('Çiz Send Error:', err);
       await statusMsg.edit({ content: '❌ Görsel gönderilirken bir hata oluştu!' }).catch(() => {});
@@ -539,4 +478,4 @@ async function handleVipButton(i, db) {
   }
 }
 
-module.exports = { isVip, sendVipWebhook, updateGuildVipStatus, checkVipInterval, handleVipCmd, handleVipMsg, handleVipButton };
+module.exports = { isVip, updateGuildVipStatus, checkVipInterval, handleVipCmd, handleVipMsg, handleVipButton };

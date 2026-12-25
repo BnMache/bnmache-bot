@@ -1,25 +1,13 @@
 const { EmbedBuilder } = require('discord.js');
-const { sendVipWebhook, isVip } = require('./vip');
 
 const SYSTEM_PROMPT = "Sen BnMache botunun akıllı, esprili, hazırcevap ve zeki yapay zeka asistanısın (!mache). Kuralların: 1) Gerçekçi Bilgi & Uydurma Yasağı: BnMache topluluğunun şu an resmi bir Minecraft sunucusu YOKTUR. Asla 'bizim Minecraft sunucumuz var' gibi uydurma bilgiler verme. Topluluğun sadece Discord sunucusu ve BnMache web sitesi (bnmachedc.netlify.app) vardır. 2) Komik ve Hazırcevap Üslup: Sıradan bir robot gibi değil; zeki, hafif iğneleyici ama çok samimi, esprili, güncel internet/oyun kültürüne hakim, ince mizah yapan bir kanka gibi konuş. 3) Kısa ve Akıcı Cevaplar: Uzun destanlar yazma, vurucu, komik ve 2-3 cümlelik akıcı mesajlarla yanıt ver.";
 
-async function sendResponse(message, opt, db) {
-  let vipSent = false;
-  if (message.guild && isVip(message.guild.id, db)) {
-    try {
-      const res = await sendVipWebhook(message.channel, opt, db);
-      if (res) vipSent = true;
-    } catch (err) {
-      console.error('AI Webhook Error:', err);
-    }
-  }
-  if (!vipSent) {
-    try {
-      await message.reply(opt);
-    } catch (err) {
-      console.error('AI Reply Error:', err);
-      await message.channel.send(opt).catch(() => {});
-    }
+async function sendResponse(message, opt) {
+  try {
+    await message.reply(opt);
+  } catch (err) {
+    console.error('AI Reply Error:', err);
+    await message.channel.send(opt).catch(() => {});
   }
 }
 
@@ -33,13 +21,13 @@ async function handleAiMessage(message, client, db) {
     
     if (!prompt) {
       const opt = { content: "👋 Efendim? Bana bir şey sormak için `!mache <sorun>` şeklinde yazabilirsin!", allowedMentions: { repliedUser: false } };
-      await sendResponse(message, opt, db);
+      await sendResponse(message, opt);
       return true;
     }
 
     if (!process.env.GEMINI_API_KEY) {
       const errOpt = { content: "Yapay zeka beynim (Gemini API Key) şu an aktif değil, sonra tekrar dene kanka!", allowedMentions: { repliedUser: false } };
-      await sendResponse(message, errOpt, db);
+      await sendResponse(message, errOpt);
       return true;
     }
 
@@ -61,7 +49,6 @@ async function handleAiMessage(message, client, db) {
               { role: 'user', parts: [{ text: SYSTEM_PROMPT + '\n\nKullanıcı Sorusu: ' + prompt }] }
             ],
             generationConfig: {
-              thinkingConfig: { thinkingBudget: 0 },
               maxOutputTokens: 250
             }
           })
@@ -80,19 +67,19 @@ async function handleAiMessage(message, client, db) {
       if (!responseOk) {
         console.error('Gemini API HTTP Error:', lastStatus, lastErrText);
         const failOpt = { content: `Gemini API Hata Kodu [${lastStatus}]: ${lastErrText.slice(0, 100)}`, allowedMentions: { repliedUser: false } };
-        await sendResponse(message, failOpt, db);
+        await sendResponse(message, failOpt);
         return true;
       }
 
       const replyText = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || "Hmm, şu an kafam biraz karıştı, sonra tekrar sor kanka!";
 
       const replyOpt = { content: replyText, allowedMentions: { repliedUser: false } };
-      await sendResponse(message, replyOpt, db);
+      await sendResponse(message, replyOpt);
       return true;
     } catch (error) {
       console.error('AI Error Exception:', error);
       const catchOpt = { content: `Sunucu iletişim hatası: ${error.message}`, allowedMentions: { repliedUser: false } };
-      await sendResponse(message, catchOpt, db);
+      await sendResponse(message, catchOpt);
       return true;
     }
   }
