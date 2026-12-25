@@ -46,35 +46,35 @@ async function handleAiMessage(message, client, db) {
     await message.channel.sendTyping().catch(() => {});
 
     try {
-      const models = ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];
       let data = null;
       let responseOk = false;
       let lastStatus = 500;
       let lastErrText = '';
 
-      for (const model of models) {
-        try {
-          const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${process.env.GEMINI_API_KEY}`;
-          const response = await fetch(endpoint, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents: [
-                { role: 'user', parts: [{ text: SYSTEM_PROMPT + '\n\nKullanıcı Sorusu: ' + prompt }] }
-              ] 
-            })
-          });
-          lastStatus = response.status;
-          if (response.ok) {
-            data = await response.json();
-            responseOk = true;
-            break;
-          } else {
-            lastErrText = await response.text();
-          }
-        } catch (err) {
-          lastErrText = err.message;
+      try {
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${process.env.GEMINI_API_KEY}`;
+        const response = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [
+              { role: 'user', parts: [{ text: SYSTEM_PROMPT + '\n\nKullanıcı Sorusu: ' + prompt }] }
+            ],
+            generationConfig: {
+              thinkingConfig: { thinkingBudget: 0 },
+              maxOutputTokens: 250
+            }
+          })
+        });
+        lastStatus = response.status;
+        if (response.ok) {
+          data = await response.json();
+          responseOk = true;
+        } else {
+          lastErrText = await response.text();
         }
+      } catch (err) {
+        lastErrText = err.message;
       }
       
       if (!responseOk) {
