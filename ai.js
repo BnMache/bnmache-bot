@@ -9,28 +9,38 @@ async function handleAiMessage(message, client, db) {
   
   if (content.startsWith('!mache')) {
     const prompt = content.slice(6).trim();
-    const opt = { content: "Efendim? Bana bir şey sorman gerek, yoksa boş boş bakışırız kanka! 😎", allowedMentions: { repliedUser: false } };
+    const opt = { content: "👑 Buyur, nasıl yardımcı olabilirim? Sorunu `!mache <soru>` şeklinde yazabilirsin!", allowedMentions: { repliedUser: false } };
     
     if (!prompt) {
-      if (message.guild && isVip(message.guild.id, db)) {
-        await sendVipWebhook(message.channel, opt, db);
-      } else {
-        await message.reply(opt);
+      try {
+        if (message.guild && isVip(message.guild.id, db)) {
+          await sendVipWebhook(message.channel, opt, db);
+        } else {
+          await message.reply(opt);
+        }
+      } catch (err) {
+        console.error('AI Empty Prompt Error:', err);
+        await message.reply(opt).catch(() => {});
       }
       return true;
     }
 
     if (!process.env.GEMINI_API_KEY) {
       const errOpt = { content: "Yapay zeka beynim (Gemini API Key) şu an takılı değil, sonra tekrar dene!", allowedMentions: { repliedUser: false } };
-      if (message.guild && isVip(message.guild.id, db)) {
-        await sendVipWebhook(message.channel, errOpt, db);
-      } else {
-        await message.reply(errOpt);
+      try {
+        if (message.guild && isVip(message.guild.id, db)) {
+          await sendVipWebhook(message.channel, errOpt, db);
+        } else {
+          await message.reply(errOpt);
+        }
+      } catch (err) {
+        console.error('AI No Key Error:', err);
+        await message.reply(errOpt).catch(() => {});
       }
       return true;
     }
 
-    await message.channel.sendTyping();
+    await message.channel.sendTyping().catch(() => {});
 
     try {
       const endpoint = ['https://generativelanguage', 'googleapis', 'com/v1beta/models/gemini-2.5-flash:generateContent?key='].join('.') + process.env.GEMINI_API_KEY;
@@ -47,19 +57,29 @@ async function handleAiMessage(message, client, db) {
       const replyText = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || "Hmm, şu an kafam biraz karıştı, sonra tekrar sor kanka!";
 
       const replyOpt = { content: replyText, allowedMentions: { repliedUser: false } };
-      if (message.guild && isVip(message.guild.id, db)) {
-        await sendVipWebhook(message.channel, replyOpt, db);
-      } else {
-        await message.reply(replyOpt);
+      try {
+        if (message.guild && isVip(message.guild.id, db)) {
+          await sendVipWebhook(message.channel, replyOpt, db);
+        } else {
+          await message.reply(replyOpt);
+        }
+      } catch (webhookErr) {
+        console.error('AI Webhook/Reply Error:', webhookErr);
+        await message.reply(replyOpt).catch(() => {});
       }
       return true;
     } catch (error) {
       console.error('AI Error:', error);
       const catchOpt = { content: "Sunucularla iletişim kurarken bi tık patladık, sonra dene!", allowedMentions: { repliedUser: false } };
-      if (message.guild && isVip(message.guild.id, db)) {
-        await sendVipWebhook(message.channel, catchOpt, db);
-      } else {
-        await message.reply(catchOpt);
+      try {
+        if (message.guild && isVip(message.guild.id, db)) {
+          await sendVipWebhook(message.channel, catchOpt, db);
+        } else {
+          await message.reply(catchOpt);
+        }
+      } catch (webhookErr) {
+        console.error('AI Catch Webhook/Reply Error:', webhookErr);
+        await message.reply(catchOpt).catch(() => {});
       }
       return true;
     }

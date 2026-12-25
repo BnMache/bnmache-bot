@@ -39,7 +39,10 @@ async function sendVipWebhook(channel, options, db) {
         name: '👑 BnMache VIP',
         avatar: avatarURL,
         reason: 'BnMache VIP Webhook System'
-      }).catch(() => null);
+      }).catch(err => {
+        console.error('Webhook create error:', err);
+        return null;
+      });
     }
 
     if (!webhook) {
@@ -55,7 +58,12 @@ async function sendVipWebhook(channel, options, db) {
     return await webhook.send(webhookOptions);
   } catch (err) {
     console.error('VIP Webhook Error:', err);
-    return await channel.send(options);
+    try {
+      return await channel.send(options);
+    } catch (fallbackErr) {
+      console.error('Channel send fallback error:', fallbackErr);
+      return null;
+    }
   }
 }
 
@@ -99,7 +107,8 @@ function vipWarningEmbed() {
   return new EmbedBuilder()
     .setColor('#f59e0b')
     .setTitle('⚠️ VIP Sistemi Gerekli')
-    .setDescription('Bu sunucuda **VIP özellikleri** aktif değil!\nBot sahibine `/vip` komutu ile bu sunucu için VIP açtırarak tüm özel sistemleri anında aktif edebilirsiniz.')
+    .setDescription('Bu sunucuda **VIP özellikleri** aktif değil!
+Bot sahibine `/vip` komutu ile bu sunucu için VIP açtırarak tüm özel sistemleri anında aktif edebilirsiniz.')
     .setTimestamp();
 }
 
@@ -394,14 +403,19 @@ async function handleVipMsg(m, db) {
 
   if (low.startsWith('!çiz')) {
     if (!vipActive) {
-      await m.reply({ embeds: [vipWarningEmbed()], allowedMentions: { repliedUser: false } });
+      await m.reply({ embeds: [vipWarningEmbed()], allowedMentions: { repliedUser: false } }).catch(() => {});
       return true;
     }
     const sahne = m.content.slice(4).trim();
-    if (!sahne) return m.reply({ content: 'Efendim? Çizdirmek istediğin sahneyi yaz! Örn: `!çiz kedi astronot`', allowedMentions: { repliedUser: false } });
+    if (!sahne) {
+      await m.reply({ content: 'Efendim? Çizdirmek istediğin sahneyi yaz! Örn: `!çiz kedi astronot`', allowedMentions: { repliedUser: false } }).catch(() => {});
+      return true;
+    }
     
-    const statusMsg = await m.reply({ content: '🎨 Üstün Zeka sahneyi tasarlıyor, lütfen birkaç saniye bekle...', allowedMentions: { repliedUser: false } });
-    await m.channel.sendTyping();
+    const statusMsg = await m.reply({ content: '🎨 Üstün Zeka sahneyi tasarlıyor, lütfen birkaç saniye bekle...', allowedMentions: { repliedUser: false } }).catch(() => null);
+    if (!statusMsg) return true;
+    
+    await m.channel.sendTyping().catch(() => {});
 
     let ingilizceTarif = `a photorealistic, highly detailed scene of ${sahne}, 8k resolution, cinematic lighting, masterpiece`;
     if (process.env.GEMINI_API_KEY) {
@@ -418,7 +432,9 @@ async function handleVipMsg(m, db) {
         const d = await r.json();
         const text = d.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
         if (text) ingilizceTarif = text;
-      } catch (e) {}
+      } catch (e) {
+        console.error('Çiz Gemini Error:', e);
+      }
     }
 
     const seed = Math.floor(Math.random() * 999999);
@@ -433,7 +449,9 @@ async function handleVipMsg(m, db) {
           buffer = Buffer.from(ab);
         }
       }
-    } catch (e) {}
+    } catch (e) {
+      console.error('Çiz Flux Error:', e);
+    }
 
     if (!buffer) {
       try {
@@ -445,7 +463,9 @@ async function handleVipMsg(m, db) {
             buffer = Buffer.from(ab2);
           }
         }
-      } catch (e) {}
+      } catch (e) {
+        console.error('Çiz Turbo Error:', e);
+      }
     }
 
     if (!buffer) {
@@ -453,17 +473,22 @@ async function handleVipMsg(m, db) {
       return true;
     }
 
-    const attachment = new AttachmentBuilder(buffer, { name: 'bnmache-ai.png' });
-    const emb = new EmbedBuilder()
-      .setColor('#a855f7')
-      .setAuthor({ name: m.author.username + ' • AI Çizim (Flux/Turbo)', iconURL: m.author.displayAvatarURL({ dynamic: true }) })
-      .setTitle('🎨 ' + sahne)
-      .setImage('attachment://bnmache-ai.png')
-      .setFooter({ text: 'Pollinations AI • Seed: ' + seed })
-      .setTimestamp();
+    try {
+      const attachment = new AttachmentBuilder(buffer, { name: 'bnmache-ai.png' });
+      const emb = new EmbedBuilder()
+        .setColor('#a855f7')
+        .setAuthor({ name: m.author.username + ' • AI Çizim (Flux/Turbo)', iconURL: m.author.displayAvatarURL({ dynamic: true }) })
+        .setTitle('🎨 ' + sahne)
+        .setImage('attachment://bnmache-ai.png')
+        .setFooter({ text: 'Pollinations AI • Seed: ' + seed })
+        .setTimestamp();
 
-    await statusMsg.delete().catch(() => {});
-    await sendVipWebhook(m.channel, { embeds: [emb], files: [attachment] }, db);
+      await statusMsg.delete().catch(() => {});
+      await sendVipWebhook(m.channel, { embeds: [emb], files: [attachment] }, db);
+    } catch (err) {
+      console.error('Çiz Send Error:', err);
+      await statusMsg.edit({ content: '❌ Görsel gönderilirken bir hata oluştu!' }).catch(() => {});
+    }
     return true;
   }
 
