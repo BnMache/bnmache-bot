@@ -344,13 +344,34 @@ async function handleVipMsg(m, db) {
     const sahne = m.content.slice(4).trim();
     if (!sahne) return m.reply({ content: 'Efendim? Çizdirmek istediğin sahneyi yaz! Örn: `!çiz kedi astronot`', allowedMentions: { repliedUser: false } });
     await m.channel.sendTyping();
-    const imgUrl = 'https://image.pollinations.ai/prompt/' + encodeURIComponent(sahne) + '?width=1024&height=1024&nologo=true';
+
+    let ingilizceTarif = `a photorealistic, highly detailed scene of ${sahne}, 8k resolution, cinematic lighting, masterpiece`;
+    if (process.env.GEMINI_API_KEY) {
+      try {
+        const endpoint = ['https://generativelanguage', 'googleapis', 'com/v1beta/models/gemini-2.5-flash:generateContent?key='].join('.') + process.env.GEMINI_API_KEY;
+        const r = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: `Translate and convert the following user scene into a detailed, cinematic, and professional English image generation prompt (include quality keywords like photorealistic, 8k, cinematic lighting). Return ONLY the English prompt text without markdown or extra words. Scene: ${sahne}` }] }]
+          }),
+          signal: AbortSignal.timeout(6000)
+        });
+        const d = await r.json();
+        const text = d.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+        if (text) ingilizceTarif = text;
+      } catch (e) {}
+    }
+
+    const seed = Math.floor(Math.random() * 999999);
+    const imgUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(ingilizceTarif)}?model=flux&width=1024&height=1024&nologo=true&seed=${seed}`;
+
     const emb = new EmbedBuilder()
       .setColor('#a855f7')
-      .setAuthor({ name: m.author.username + ' • AI Çizim', iconURL: m.author.displayAvatarURL({ dynamic: true }) })
+      .setAuthor({ name: m.author.username + ' • AI Çizim (Flux)', iconURL: m.author.displayAvatarURL({ dynamic: true }) })
       .setTitle('🎨 ' + sahne)
       .setImage(imgUrl)
-      .setFooter({ text: 'Pollinations AI • VIP Özel Çizim' })
+      .setFooter({ text: 'Pollinations AI • Flux Model • Seed: ' + seed })
       .setTimestamp();
     await m.reply({ embeds: [emb], allowedMentions: { repliedUser: false } });
     return true;
