@@ -46,26 +46,44 @@ async function handleAiMessage(message, client, db) {
     await message.channel.sendTyping().catch(() => {});
 
     try {
-      const endpoint = ['https://generativelanguage', 'googleapis', 'com/v1beta/models/gemini-2.5-flash:generateContent?key='].join('.') + process.env.GEMINI_API_KEY;
-      const response = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [
-            { role: 'user', parts: [{ text: SYSTEM_PROMPT + '\n\nKullanıcı Sorusu: ' + prompt }] }
-          ] 
-        })
-      });
+      const models = ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];
+      let data = null;
+      let responseOk = false;
+      let lastStatus = 500;
+      let lastErrText = '';
+
+      for (const model of models) {
+        try {
+          const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${process.env.GEMINI_API_KEY}`;
+          const response = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [
+                { role: 'user', parts: [{ text: SYSTEM_PROMPT + '\n\nKullanıcı Sorusu: ' + prompt }] }
+              ] 
+            })
+          });
+          lastStatus = response.status;
+          if (response.ok) {
+            data = await response.json();
+            responseOk = true;
+            break;
+          } else {
+            lastErrText = await response.text();
+          }
+        } catch (err) {
+          lastErrText = err.message;
+        }
+      }
       
-      if (!response.ok) {
-        const errText = await response.text();
-        console.error('Gemini API HTTP Error:', response.status, errText);
-        const failOpt = { content: `Gemini API Hata Kodu [${response.status}]: ${errText.slice(0, 100)}`, allowedMentions: { repliedUser: false } };
+      if (!responseOk) {
+        console.error('Gemini API HTTP Error:', lastStatus, lastErrText);
+        const failOpt = { content: `Gemini API Hata Kodu [${lastStatus}]: ${lastErrText.slice(0, 100)}`, allowedMentions: { repliedUser: false } };
         await sendResponse(message, failOpt, db);
         return true;
       }
 
-      const data = await response.json();
       const replyText = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || "Hmm, şu an kafam biraz karıştı, sonra tekrar sor kanka!";
 
       const replyOpt = { content: replyText, allowedMentions: { repliedUser: false } };

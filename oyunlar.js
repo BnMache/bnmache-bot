@@ -19,18 +19,23 @@ async function uretRastgeleSoru() {
   const konular = ['Türkiye Coğrafyası', 'Türk Tarihi', 'Genel Kültür', 'Spor', 'Bilim', 'Sinema ve Oyun', 'Teknoloji', 'Hayvanlar Alemi'];
   const konu = konular[Math.floor(Math.random() * konular.length)];
   const istem = 'Sadece Türkçe yaz. Konu: ' + konu + '. Herkesin bilebileceği orta-kolay seviyede 1 adet bilgi yarışması sorusu üret. Şıklar en fazla 3 kelimelik kısa olsun. JSON şeması: {"s":"soru","a":["şık1","şık2","şık3","şık4"],"d":0}';
-  try {
-    const url = ['https://generativelanguage', 'googleapis', 'com/v1beta/models/gemini-2.5-flash:generateContent?key='].join('.') + process.env.GEMINI_API_KEY;
-    const r = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ contents: [{ parts: [{ text: istem }] }], generationConfig: { responseMimeType: 'application/json' } }),
-      signal: AbortSignal.timeout(5000)
-    });
-    const data = await r.json();
-    const obj = JSON.parse(data.candidates?.[0]?.content?.parts?.[0]?.text || '');
-    if (obj.s && Array.isArray(obj.a) && obj.a.length >= 4) return obj;
-  } catch (e) {}
+  const models = ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];
+  for (const model of models) {
+    try {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${process.env.GEMINI_API_KEY}`;
+      const r = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contents: [{ parts: [{ text: istem }] }], generationConfig: { responseMimeType: 'application/json' } }),
+        signal: AbortSignal.timeout(5000)
+      });
+      if (r.ok) {
+        const data = await r.json();
+        const obj = JSON.parse(data.candidates?.[0]?.content?.parts?.[0]?.text || '');
+        if (obj.s && Array.isArray(obj.a) && obj.a.length >= 4) return obj;
+      }
+    } catch (e) {}
+  }
   return yedekSorular[Math.floor(Math.random() * yedekSorular.length)];
 }
 

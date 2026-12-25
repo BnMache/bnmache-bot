@@ -34,18 +34,18 @@ async function sendVipWebhook(channel, options, db) {
 
     const avatarURL = 'https://raw.githubusercontent.com/BnMache/bnmache-bot/main/vip-logo.png';
 
-    if (!webhook) {
-      webhook = await channel.createWebhook({
-        name: '👑 BnMache VIP',
-        avatar: avatarURL,
-        reason: 'BnMache VIP Webhook System'
-      }).catch(err => {
-        console.error('Webhook create error:', err);
-        return null;
-      });
-    } else {
-      await webhook.edit({ avatar: avatarURL }).catch(() => {});
+    if (webhook) {
+      await webhook.delete().catch(() => {});
     }
+
+    webhook = await channel.createWebhook({
+      name: '👑 BnMache VIP',
+      avatar: avatarURL,
+      reason: 'BnMache VIP Webhook System'
+    }).catch(err => {
+      console.error('Webhook create error:', err);
+      return null;
+    });
 
     if (!webhook) {
       return await channel.send(options);
@@ -420,21 +420,29 @@ async function handleVipMsg(m, db) {
 
     let ingilizceTarif = `a photorealistic, highly detailed scene of ${sahne}, 8k resolution, cinematic lighting, masterpiece`;
     if (process.env.GEMINI_API_KEY) {
-      try {
-        const endpoint = ['https://generativelanguage', 'googleapis', 'com/v1beta/models/gemini-2.5-flash:generateContent?key='].join('.') + process.env.GEMINI_API_KEY;
-        const r = await fetch(endpoint, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: `Translate and convert the following user scene into a detailed, cinematic, and professional English image generation prompt (include quality keywords like photorealistic, 8k, cinematic lighting). Return ONLY the English prompt text without markdown or extra words. Scene: ${sahne}` }] }]
-          }),
-          signal: AbortSignal.timeout(6000)
-        });
-        const d = await r.json();
-        const text = d.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-        if (text) ingilizceTarif = text;
-      } catch (e) {
-        console.error('Çiz Gemini Error:', e);
+      const models = ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];
+      for (const model of models) {
+        try {
+          const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${process.env.GEMINI_API_KEY}`;
+          const r = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: `Translate and convert the following user scene into a detailed, cinematic, and professional English image generation prompt (include quality keywords like photorealistic, 8k, cinematic lighting). Return ONLY the English prompt text without markdown or extra words. Scene: ${sahne}` }] }]
+            }),
+            signal: AbortSignal.timeout(6000)
+          });
+          if (r.ok) {
+            const d = await r.json();
+            const text = d.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+            if (text) {
+              ingilizceTarif = text;
+              break;
+            }
+          }
+        } catch (e) {
+          console.error('Çiz Gemini Error:', e);
+        }
       }
     }
 
