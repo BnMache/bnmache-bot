@@ -56,8 +56,7 @@ function vipWarningEmbed() {
   return new EmbedBuilder()
     .setColor('#f59e0b')
     .setTitle('⚠️ VIP Sistemi Gerekli')
-    .setDescription('Bu sunucuda **VIP özellikleri** aktif değil!
-Bot sahibine `/vip` komutu ile bu sunucu için VIP açtırarak tüm özel sistemleri anında aktif edebilirsiniz.')
+    .setDescription('Bu sunucuda **VIP özellikleri** aktif değil!\nBot sahibine `/vip` komutu ile bu sunucu için VIP açtırarak tüm özel sistemleri anında aktif edebilirsiniz.')
     .setTimestamp();
 }
 
@@ -171,9 +170,7 @@ async function handleVipCmd(i, db) {
     const emb = new EmbedBuilder()
       .setColor('#22c55e')
       .setTitle('👑 Sunucu VIP Durumu')
-      .setDescription('✅ Bu sunucu **VIP** statüsündedir!
-⏳ **Kalan Süre:** `' + kalanGun + ' gün`
-📅 **Bitiş Tarihi:** ' + LT + 't:' + Math.floor(v.end / 1000) + ':F>')
+      .setDescription('✅ Bu sunucu **VIP** statüsündedir!\n⏳ **Kalan Süre:** `' + kalanGun + ' gün`\n📅 **Bitiş Tarihi:** ' + LT + 't:' + Math.floor(v.end / 1000) + ':F>')
       .setTimestamp();
     await i.reply({ embeds: [emb], ephemeral: true });
     return true;
