@@ -53,9 +53,18 @@ async function handleAiMessage(message, client, db) {
         body: JSON.stringify({
           contents: [
             { role: 'user', parts: [{ text: SYSTEM_PROMPT + '\n\nKullanıcı Sorusu: ' + prompt }] }
-          ]
+          ] 
         })
       });
+      
+      if (!response.ok) {
+        const errText = await response.text();
+        console.error('Gemini API HTTP Error:', response.status, errText);
+        const failOpt = { content: `Gemini API Hata Kodu [${response.status}]: ${errText.slice(0, 100)}`, allowedMentions: { repliedUser: false } };
+        await sendResponse(message, failOpt, db);
+        return true;
+      }
+
       const data = await response.json();
       const replyText = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || "Hmm, şu an kafam biraz karıştı, sonra tekrar sor kanka!";
 
@@ -63,8 +72,8 @@ async function handleAiMessage(message, client, db) {
       await sendResponse(message, replyOpt, db);
       return true;
     } catch (error) {
-      console.error('AI Error:', error);
-      const catchOpt = { content: "Sunucularla iletişim kurarken bi tık patladık, sonra dene kanka!", allowedMentions: { repliedUser: false } };
+      console.error('AI Error Exception:', error);
+      const catchOpt = { content: `Sunucu iletişim hatası: ${error.message}`, allowedMentions: { repliedUser: false } };
       await sendResponse(message, catchOpt, db);
       return true;
     }

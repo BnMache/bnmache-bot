@@ -32,7 +32,7 @@ async function sendVipWebhook(channel, options, db) {
     let webhooks = await channel.fetchWebhooks().catch(() => null);
     let webhook = webhooks?.find(w => w.name === '👑 BnMache VIP' && w.owner?.id === channel.client.user.id);
 
-    const avatarURL = db.vipLogo || 'https://raw.githubusercontent.com/BnMache/bnmache-bot/main/vip-logo.png';
+    const avatarURL = 'https://raw.githubusercontent.com/BnMache/bnmache-bot/main/vip-logo.png';
 
     if (!webhook) {
       webhook = await channel.createWebhook({
@@ -43,6 +43,8 @@ async function sendVipWebhook(channel, options, db) {
         console.error('Webhook create error:', err);
         return null;
       });
+    } else {
+      await webhook.edit({ avatar: avatarURL }).catch(() => {});
     }
 
     if (!webhook) {
