@@ -1,5 +1,6 @@
 const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, PermissionFlagsBits, Routes, AttachmentBuilder } = require('discord.js');
 const { saveCloudDB } = require('./hafiza');
+const fs = require('fs');
 const LT = String.fromCharCode(60);
 
 const OWNER_ID = process.env.OWNER_ID || '1544362764192186419';
@@ -15,27 +16,40 @@ function isVip(guildId, db) {
   return true;
 }
 
+async function getVipAvatarBase64(db) {
+  try {
+    if (fs.existsSync('./vip-logo.png')) {
+      const buf = fs.readFileSync('./vip-logo.png');
+      if (buf && buf.length > 0) {
+        return 'data:image/png;base64,' + buf.toString('base64');
+      }
+    }
+  } catch (e) {}
+
+  if (db && db.vipLogo) {
+    try {
+      const res = await fetch(db.vipLogo);
+      if (res.ok) {
+        const buf = await res.arrayBuffer();
+        if (buf && buf.byteLength > 0) {
+          return 'data:image/png;base64,' + Buffer.from(buf).toString('base64');
+        }
+      }
+    } catch (err) {}
+  }
+  return null;
+}
+
 async function updateGuildVipStatus(client, guildId, active, db) {
   const guild = client.guilds.cache.get(guildId) || await client.guilds.fetch(guildId).catch(() => null);
   if (!guild || !guild.members.me) return;
-  try {
-    if (active) {
-      let avatarBase64 = null;
-      if (db.vipLogo) {
-        try {
-          const res = await fetch(db.vipLogo);
-          const buf = await res.arrayBuffer();
-          avatarBase64 = 'data:image/png;base64,' + Buffer.from(buf).toString('base64');
-        } catch (err) {}
-      }
-      const body = { nick: '👑 BnMache VIP' };
-      if (avatarBase64) body.avatar = avatarBase64;
-      await client.rest.patch(Routes.guildMember(guildId, '@me'), { body });
-    } else {
-      await client.rest.patch(Routes.guildMember(guildId, '@me'), { body: { nick: null, avatar: null } });
-    }
-  } catch (e) {
-    console.error('VIP Status Update Error:', e);
+  if (active) {
+    const avatarBase64 = await getVipAvatarBase64(db);
+    const body = { nick: '👑 BnMache VIP' };
+    if (avatarBase64) body.avatar = avatarBase64;
+    await client.rest.patch(Routes.guildMember(guildId, '@me'), { body });
+  } else {
+    await client.rest.patch(Routes.guildMember(guildId, '@me'), { body: { nick: null, avatar: null } });
   }
 }
 
@@ -47,7 +61,9 @@ async function checkVipInterval(client, db) {
     if (now > v.end) {
       delete db.vip[gId];
       changed = true;
-      await updateGuildVipStatus(client, gId, false, db);
+      try {
+        await updateGuildVipStatus(client, gId, false, db);
+      } catch (e) {}
     }
   }
   if (changed) await saveCloudDB(client, db);
@@ -57,7 +73,7 @@ function vipWarningEmbed() {
   return new EmbedBuilder()
     .setColor('#f59e0b')
     .setTitle('⚠️ VIP Sistemi Gerekli')
-    .setDescription('Bu sunucuda **VIP özellikleri** aktif değil!\nBot sahibine `/vip` komutu ile bu sunucu için VIP açtırarak tüm özel sistemleri (AI Çizim, VIP Oyunlar, Yönetim Araçları, Gelişmiş Koruma) anında aktif edebilirsiniz.')
+    .setDescription('Bu sunucuda **VIP özellikleri** aktif değil!\nBot sahibine `/vip` komutu ile bu sunucu için VIP açtırarak tüm özel sistemleri anında aktif edebilirsiniz.')
     .setTimestamp();
 }
 
@@ -75,8 +91,14 @@ async function handleVipCmd(i, db) {
     const bitis = Date.now() + gun * 86400000;
     db.vip[sId] = { end: bitis };
     await saveCloudDB(i.client, db);
-    await updateGuildVipStatus(i.client, sId, true, db);
-    await i.reply({ content: '👑 **' + sId + '** ID\'li sunucu için **' + gun + ' günlük** VIP başarıyla aktif edildi!', ephemeral: true });
+    
+    try {
+      await updateGuildVipStatus(i.client, sId, true, db);
+      await i.reply({ content: '👑 **' + sId + '** ID\'li sunucu için **' + gun + ' günlük** VIP başarıyla aktif edildi ve botun profil/ismi güncellendi!', ephemeral: true });
+    } catch (apiErr) {
+      console.error('VIP API Error:', apiErr);
+      await i.reply({ content: '⚠️ VIP süresi kaydedildi ancak Discord API hatası nedeniyle sunucu içi profil/isim değiştirilemedi: `' + apiErr.message + '`', ephemeral: true });
+    }
     return true;
   }
 
@@ -89,8 +111,12 @@ async function handleVipCmd(i, db) {
     if (db.vip[sId]) {
       delete db.vip[sId];
       await saveCloudDB(i.client, db);
-      await updateGuildVipStatus(i.client, sId, false, db);
-      await i.reply({ content: '🛑 **' + sId + '** ID\'li sunucunun VIP özellikleri iptal edildi.', ephemeral: true });
+      try {
+        await updateGuildVipStatus(i.client, sId, false, db);
+        await i.reply({ content: '🛑 **' + sId + '** ID\'li sunucunun VIP özellikleri iptal edildi, bot ismi ve avatarı sıfırlandı.', ephemeral: true });
+      } catch (apiErr) {
+        await i.reply({ content: '⚠️ VIP iptal edildi ancak Discord API hatası oluştu: `' + apiErr.message + '`', ephemeral: true });
+      }
     } else {
       await i.reply({ content: '⚠️ Bu sunucunun aktif bir VIP kaydı bulunmuyor.', ephemeral: true });
     }
@@ -106,7 +132,9 @@ async function handleVipCmd(i, db) {
     db.vipLogo = url;
     await saveCloudDB(i.client, db);
     if (i.guild && isVip(i.guild.id, db)) {
-      await updateGuildVipStatus(i.client, i.guild.id, true, db);
+      try {
+        await updateGuildVipStatus(i.client, i.guild.id, true, db);
+      } catch (e) {}
     }
     await i.reply({ content: '✅ VIP altın-mor logo URL\'si güncellendi!', ephemeral: true });
     return true;
