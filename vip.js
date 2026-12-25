@@ -1,4 +1,4 @@
-const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, PermissionFlagsBits, Routes } = require('discord.js');
+const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, PermissionFlagsBits, Routes, AttachmentBuilder } = require('discord.js');
 const { saveCloudDB } = require('./hafiza');
 const LT = String.fromCharCode(60);
 
@@ -343,6 +343,8 @@ async function handleVipMsg(m, db) {
     }
     const sahne = m.content.slice(4).trim();
     if (!sahne) return m.reply({ content: 'Efendim? Çizdirmek istediğin sahneyi yaz! Örn: `!çiz kedi astronot`', allowedMentions: { repliedUser: false } });
+    
+    const statusMsg = await m.reply({ content: '🎨 Üstün Zeka sahneyi tasarlıyor, lütfen birkaç saniye bekle...', allowedMentions: { repliedUser: false } });
     await m.channel.sendTyping();
 
     let ingilizceTarif = `a photorealistic, highly detailed scene of ${sahne}, 8k resolution, cinematic lighting, masterpiece`;
@@ -364,16 +366,47 @@ async function handleVipMsg(m, db) {
     }
 
     const seed = Math.floor(Math.random() * 999999);
-    const imgUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(ingilizceTarif)}?model=flux&width=1024&height=1024&nologo=true&seed=${seed}`;
+    let buffer = null;
 
+    try {
+      const fluxUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(ingilizceTarif)}?model=flux&width=1024&height=1024&nologo=true&seed=${seed}`;
+      const res = await fetch(fluxUrl, { signal: AbortSignal.timeout(12000) });
+      if (res.ok) {
+        const ab = await res.arrayBuffer();
+        if (ab && ab.byteLength > 1000) {
+          buffer = Buffer.from(ab);
+        }
+      }
+    } catch (e) {}
+
+    if (!buffer) {
+      try {
+        const turboUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(ingilizceTarif)}?model=turbo&width=1024&height=1024&nologo=true&seed=${seed}`;
+        const res2 = await fetch(turboUrl, { signal: AbortSignal.timeout(12000) });
+        if (res2.ok) {
+          const ab2 = await res2.arrayBuffer();
+          if (ab2 && ab2.byteLength > 1000) {
+            buffer = Buffer.from(ab2);
+          }
+        }
+      } catch (e) {}
+    }
+
+    if (!buffer) {
+      await statusMsg.edit({ content: '❌ Görsel üretilirken sunuculardan yanıt alınamadı veya boş döndü, lütfen daha sonra tekrar dene.' }).catch(() => {});
+      return true;
+    }
+
+    const attachment = new AttachmentBuilder(buffer, { name: 'bnmache-ai.png' });
     const emb = new EmbedBuilder()
       .setColor('#a855f7')
-      .setAuthor({ name: m.author.username + ' • AI Çizim (Flux)', iconURL: m.author.displayAvatarURL({ dynamic: true }) })
+      .setAuthor({ name: m.author.username + ' • AI Çizim (Flux/Turbo)', iconURL: m.author.displayAvatarURL({ dynamic: true }) })
       .setTitle('🎨 ' + sahne)
-      .setImage(imgUrl)
-      .setFooter({ text: 'Pollinations AI • Flux Model • Seed: ' + seed })
+      .setImage('attachment://bnmache-ai.png')
+      .setFooter({ text: 'Pollinations AI • Seed: ' + seed })
       .setTimestamp();
-    await m.reply({ embeds: [emb], allowedMentions: { repliedUser: false } });
+
+    await statusMsg.edit({ content: null, embeds: [emb], files: [attachment] }).catch(() => {});
     return true;
   }
 
