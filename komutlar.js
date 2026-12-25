@@ -39,5 +39,17 @@ module.exports = [
   mod('temizle', 'Mesaj siler').addIntegerOption(o => o.setName('sayi').setDescription('Sayı').setRequired(true)),
   mod('kilit', 'Kanalı kilitler', PermissionFlagsBits.ManageChannels),
   mod('kilit-aç', 'Kilidi açar', PermissionFlagsBits.ManageChannels),
-  mod('yasakla', 'Üyeyi banlar', PermissionFlagsBits.BanMembers).addUserOption(o => o.setName('kullanici').setDescription('Üye').setRequired(true))
+  mod('yasakla', 'Üyeyi banlar', PermissionFlagsBits.BanMembers).addUserOption(o => o.setName('kullanici').setDescription('Üye').setRequired(true)),
+  cmd('vip', 'Sunucuya VIP ekler').addStringOption(o => o.setName('sunucu-id').setDescription('Sunucu ID').setRequired(true)).addIntegerOption(o => o.setName('gun').setDescription('Gün sayısı').setRequired(true)),
+  cmd('vip-al', 'Sunucunun VIP süresini bitirir').addStringOption(o => o.setName('sunucu-id').setDescription('Sunucu ID').setRequired(true)),
+  cmd('vip-logo-ayarla', 'VIP logo URL ayarlar').addStringOption(o => o.setName('url').setDescription('Logo URL').setRequired(true)),
+  cmd('vip-durum', 'Sunucunun VIP durumunu gösterir'),
+  cmd('düello', 'VIP Canlı 100 HP Düello').addUserOption(o => o.setName('rakip').setDescription('Rakip').setRequired(true)),
+  cmd('xox', 'VIP 3x3 XOX Oyunu').addUserOption(o => o.setName('rakip').setDescription('Rakip').setRequired(true)),
+  cmd('tkm', 'VIP Taş Kağıt Makas').addUserOption(o => o.setName('rakip').setDescription('Rakip')),
+  cmd('adam-asmaca', 'VIP Adam Asmaca Oyunu'),
+  cmd('slot', 'VIP Slot Makinesi'),
+  adm('rol-panel', 'VIP Rol Alma Paneli Kurar').addRoleOption(o => o.setName('rol').setDescription('Verilecek Rol').setRequired(true)).addStringOption(o => o.setName('baslik').setDescription('Panel Başlığı').setRequired(true)),
+  mod('duyuru-yap', 'VIP Resimli Duyuru Kartı Oluşturur', PermissionFlagsBits.ManageMessages).addStringOption(o => o.setName('mesaj').setDescription('Duyuru Metni').setRequired(true)).addAttachmentOption(o => o.setName('gorsel').setDescription('Görsel')),
+  adm('sayac-kur', 'VIP Canlı Üye Sayacı Kurar').addChannelOption(o => o.setName('kanal').setDescription('Ses veya Yazı Kanalı').setRequired(true))
 ];

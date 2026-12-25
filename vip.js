@@ -1,0 +1,380 @@
+const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, PermissionFlagsBits } = require('discord.js');
+const { saveCloudDB } = require('./hafiza');
+const LT = String.fromCharCode(60);
+
+const OWNER_ID = process.env.OWNER_ID || 'BURAYA_ID_YAZ';
+
+function isVip(guildId, db) {
+  if (!db.vip) db.vip = {};
+  const v = db.vip[guildId];
+  if (!v) return false;
+  if (Date.now() > v.end) {
+    delete db.vip[guildId];
+    return false;
+  }
+  return true;
+}
+
+async function updateGuildVipStatus(client, guildId, active, db) {
+  const guild = client.guilds.cache.get(guildId) || await client.guilds.fetch(guildId).catch(() => null);
+  if (!guild || !guild.members.me) return;
+  try {
+    if (active) {
+      await guild.members.me.setNickname('👑 BnMache VIP').catch(() => {});
+      if (db.vipLogo) {
+        await guild.members.me.setAvatar(db.vipLogo).catch(() => {});
+      }
+    } else {
+      await guild.members.me.setNickname(null).catch(() => {});
+      await guild.members.me.setAvatar(null).catch(() => {});
+    }
+  } catch (e) {}
+}
+
+async function checkVipInterval(client, db) {
+  if (!db.vip) return;
+  const now = Date.now();
+  let changed = false;
+  for (const [gId, v] of Object.entries(db.vip)) {
+    if (now > v.end) {
+      delete db.vip[gId];
+      changed = true;
+      await updateGuildVipStatus(client, gId, false, db);
+    }
+  }
+  if (changed) await saveCloudDB(client, db);
+}
+
+function vipWarningEmbed() {
+  return new EmbedBuilder()
+    .setColor('#f59e0b')
+    .setTitle('⚠️ VIP Sistemi Gerekli')
+    .setDescription('Bu sunucuda **VIP özellikleri** aktif değil!\nBot sahibine `/vip` komutu ile bu sunucu için VIP açtırarak tüm özel sistemleri (AI Çizim, VIP Oyunlar, Yönetim Araçları, Gelişmiş Koruma) anında aktif edebilirsiniz.')
+    .setTimestamp();
+}
+
+async function handleVipCmd(i, db) {
+  const c = i.commandName;
+  if (!db.vip) db.vip = {};
+
+  if (c === 'vip') {
+    if (i.user.id !== OWNER_ID && i.user.id !== 'BURAYA_ID_YAZ') {
+      await i.reply({ content: '⛔ Bu komutu yalnızca Bot Sahibi kullanabilir!', ephemeral: true });
+      return true;
+    }
+    const sId = i.options.getString('sunucu-id');
+    const gun = i.options.getInteger('gun');
+    const bitis = Date.now() + gun * 86400000;
+    db.vip[sId] = { end: bitis };
+    await saveCloudDB(i.client, db);
+    await updateGuildVipStatus(i.client, sId, true, db);
+    await i.reply({ content: '👑 **' + sId + '** ID\'li sunucu için **' + gun + ' günlük** VIP başarıyla aktif edildi!', ephemeral: true });
+    return true;
+  }
+
+  if (c === 'vip-al') {
+    if (i.user.id !== OWNER_ID && i.user.id !== 'BURAYA_ID_YAZ') {
+      await i.reply({ content: '⛔ Bu komutu yalnızca Bot Sahibi kullanabilir!', ephemeral: true });
+      return true;
+    }
+    const sId = i.options.getString('sunucu-id');
+    if (db.vip[sId]) {
+      delete db.vip[sId];
+      await saveCloudDB(i.client, db);
+      await updateGuildVipStatus(i.client, sId, false, db);
+      await i.reply({ content: '🛑 **' + sId + '** ID\'li sunucunun VIP özellikleri iptal edildi.', ephemeral: true });
+    } else {
+      await i.reply({ content: '⚠️ Bu sunucunun aktif bir VIP kaydı bulunmuyor.', ephemeral: true });
+    }
+    return true;
+  }
+
+  if (c === 'vip-logo-ayarla') {
+    if (i.user.id !== OWNER_ID && i.user.id !== 'BURAYA_ID_YAZ') {
+      await i.reply({ content: '⛔ Bu komutu yalnızca Bot Sahibi kullanabilir!', ephemeral: true });
+      return true;
+    }
+    const url = i.options.getString('url');
+    db.vipLogo = url;
+    await saveCloudDB(i.client, db);
+    await i.reply({ content: '✅ VIP altın-mor logo URL\'si güncellendi!', ephemeral: true });
+    return true;
+  }
+
+  if (c === 'vip-durum') {
+    if (i.user.id !== i.guild.ownerId && i.user.id !== OWNER_ID) {
+      await i.reply({ content: '⛔ Bu komutu yalnızca **Sunucu Kurucusu** kullanabilir!', ephemeral: true });
+      return true;
+    }
+    const v = db.vip[i.guild.id];
+    if (!v || Date.now() > v.end) {
+      await i.reply({ embeds: [vipWarningEmbed()], ephemeral: true });
+      return true;
+    }
+    const kalanGun = Math.ceil((v.end - Date.now()) / 86400000);
+    const emb = new EmbedBuilder()
+      .setColor('#22c55e')
+      .setTitle('👑 Sunucu VIP Durumu')
+      .setDescription('✅ Bu sunucu **VIP** statüsündedir!\n⏳ **Kalan Süre:** `' + kalanGun + ' gün`\n📅 **Bitiş Tarihi:** ' + LT + 't:' + Math.floor(v.end / 1000) + ':F>')
+      .setTimestamp();
+    await i.reply({ embeds: [emb], ephemeral: true });
+    return true;
+  }
+
+  const vipCmds = ['düello', 'xox', 'tkm', 'adam-asmaca', 'slot', 'rol-panel', 'duyuru-yap', 'sayac-kur'];
+  if (vipCmds.includes(c)) {
+    if (!isVip(i.guild.id, db)) {
+      await i.reply({ embeds: [vipWarningEmbed()], ephemeral: true });
+      return true;
+    }
+
+    if (c === 'düello') {
+      const rakip = i.options.getUser('rakip');
+      if (rakip.bot || rakip.id === i.user.id) return i.reply({ content: '❌ Geçersiz rakip!', ephemeral: true });
+      let hp1 = 100, hp2 = 100, sira = i.user.id;
+      const emb = () => new EmbedBuilder().setColor('#ef4444').setTitle('⚔️ CANLI VIP DÜELLO').setDescription(LT + '@' + i.user.id + '> (❤️ ' + hp1 + ' HP) vs ' + LT + '@' + rakip.id + '> (❤️ ' + hp2 + ' HP)\n\nSıradaki Hamle: ' + LT + '@' + sira + '>');
+      const row = new ActionRowBuilder().addComponents(
+        new ButtonBuilder().setCustomId('duel_saldir').setLabel('🗡️ Saldır').setStyle(ButtonStyle.Danger),
+        new ButtonBuilder().setCustomId('duel_iyiles').setLabel('🧪 İyileş').setStyle(ButtonStyle.Success)
+      );
+      const msg = await i.reply({ embeds: [emb()], components: [row], fetchReply: true });
+      const collector = msg.createMessageComponentCollector({ time: 60000 });
+      collector.on('collect', async b => {
+        if (b.user.id !== sira) return b.reply({ content: '⚠️ Sıra sende değil!', ephemeral: true });
+        const hasar = Math.floor(Math.random() * 25) + 15;
+        const can = Math.floor(Math.random() * 20) + 10;
+        if (b.customId === 'duel_saldir') {
+          if (sira === i.user.id) hp2 = Math.max(0, hp2 - hasar);
+          else hp1 = Math.max(0, hp1 - hasar);
+        } else {
+          if (sira === i.user.id) hp1 = Math.min(100, hp1 + can);
+          else hp2 = Math.min(100, hp2 + can);
+        }
+        if (hp1 === 0 || hp2 === 0) {
+          const kazanan = hp1 === 0 ? rakip : i.user;
+          await b.update({ content: '🏆 **KAZANAN:** ' + LT + '@' + kazanan.id + '>!', embeds: [emb()], components: [] });
+          collector.stop();
+          return;
+        }
+        sira = sira === i.user.id ? rakip.id : i.user.id;
+        await b.update({ embeds: [emb()], components: [row] });
+      });
+      return true;
+    }
+
+    if (c === 'xox') {
+      const rakip = i.options.getUser('rakip');
+      if (rakip.bot || rakip.id === i.user.id) return i.reply({ content: '❌ Geçersiz rakip!', ephemeral: true });
+      let board = Array(9).fill(null);
+      let turn = i.user.id;
+      const getRows = () => {
+        const rows = [];
+        for (let r = 0; r < 3; r++) {
+          const row = new ActionRowBuilder();
+          for (let col = 0; col < 3; col++) {
+            const idx = r * 3 + col;
+            const val = board[idx];
+            row.addComponents(
+              new ButtonBuilder()
+                .setCustomId('xox_' + idx)
+                .setLabel(val === 'X' ? '❌' : val === 'O' ? '⭕' : '➖')
+                .setStyle(val ? ButtonStyle.Secondary : ButtonStyle.Primary)
+                .setDisabled(Boolean(val))
+            );
+          }
+          rows.push(row);
+        }
+        return rows;
+      };
+      const checkWin = () => {
+        const lines = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+        for (const [a,b,c] of lines) {
+          if (board[a] && board[a] === board[b] && board[a] === board[c]) return board[a];
+        }
+        if (board.every(x => x !== null)) return 'draw';
+        return null;
+      };
+      const msg = await i.reply({ content: '❌ ' + LT + '@' + i.user.id + '> vs ⭕ ' + LT + '@' + rakip.id + '>\nSıra: ' + LT + '@' + turn + '>', components: getRows(), fetchReply: true });
+      const collector = msg.createMessageComponentCollector({ time: 120000 });
+      collector.on('collect', async b => {
+        if (b.user.id !== turn && b.user.id !== i.user.id && b.user.id !== rakip.id) return;
+        if (b.user.id !== turn) return b.reply({ content: '⚠️ Sıra sende değil!', ephemeral: true });
+        const idx = parseInt(b.customId.split('_')[1], 10);
+        board[idx] = turn === i.user.id ? 'X' : 'O';
+        const res = checkWin();
+        if (res) {
+          collector.stop();
+          const txt = res === 'draw' ? '🤝 Berabere bitti!' : '🏆 Kazanan: ' + LT + '@' + (res === 'X' ? i.user.id : rakip.id) + '>';
+          return b.update({ content: txt, components: getRows() });
+        }
+        turn = turn === i.user.id ? rakip.id : i.user.id;
+        await b.update({ content: '❌ ' + LT + '@' + i.user.id + '> vs ⭕ ' + LT + '@' + rakip.id + '>\nSıra: ' + LT + '@' + turn + '>', components: getRows() });
+      });
+      return true;
+    }
+
+    if (c === 'tkm') {
+      const rakip = i.options.getUser('rakip');
+      const secenekler = ['taş', 'kağıt', 'makas'];
+      const row = new ActionRowBuilder().addComponents(
+        new ButtonBuilder().setCustomId('tkm_tas').setLabel('🪨 Taş').setStyle(ButtonStyle.Primary),
+        new ButtonBuilder().setCustomId('tkm_kagit').setLabel('📄 Kağıt').setStyle(ButtonStyle.Primary),
+        new ButtonBuilder().setCustomId('tkm_makas').setLabel('✂️ Makas').setStyle(ButtonStyle.Primary)
+      );
+      if (!rakip) {
+        const botSec = secenekler[Math.floor(Math.random() * secenekler.length)];
+        const msg = await i.reply({ content: '✂️ Taş - Kağıt - Makas! Seçimini yap:', components: [row], fetchReply: true });
+        const col = msg.createMessageComponentCollector({ max: 1, time: 30000 });
+        col.on('collect', async b => {
+          const userSec = b.customId.split('_')[1];
+          let sonuc = 'Berabere!';
+          if ((userSec === 'tas' && botSec === 'makas') || (userSec === 'kagit' && botSec === 'tas') || (userSec === 'makas' && botSec === 'kagit')) sonuc = 'Kazandın! 🎉';
+          else if (userSec !== botSec) sonuc = 'Kaybettin! 😢';
+          await b.update({ content: 'Sen: **' + userSec + '** | Bot: **' + botSec + '**\nSonuç: **' + sonuc + '**', components: [] });
+        });
+        return true;
+      }
+      await i.reply({ content: '⚔️ ' + LT + '@' + i.user.id + '> ve ' + LT + '@' + rakip.id + '> düellosu yakında eklenecek!', ephemeral: true });
+      return true;
+    }
+
+    if (c === 'adam-asmaca') {
+      const kelimeler = ['discord', 'yazilim', 'bilgisayar', 'oyun', 'sunucu', 'kanal', 'mache', 'kahraman'];
+      const kelime = kelimeler[Math.floor(Math.random() * kelimeler.length)];
+      let tahminler = new Set();
+      let kalanHak = 6;
+      const getMask = () => kelime.split('').map(l => tahminler.has(l) ? l : '◾').join(' ');
+      const msg = await i.reply({ content: '🕹️ **ADAM ASMACA**\nKelime: `' + getMask() + '`\nKalan Hak: `' + kalanHak + '`\nHarf yazarak tahmin et!', fetchReply: true });
+      const filter = m => m.author.id === i.user.id && m.content.length === 1;
+      const collector = i.channel.createMessageCollector({ filter, time: 60000 });
+      collector.on('collect', async m => {
+        const harf = m.content.toLowerCase();
+        m.delete().catch(() => {});
+        if (tahminler.has(harf)) return;
+        tahminler.add(harf);
+        if (!kelime.includes(harf)) kalanHak--;
+        const mask = getMask();
+        if (!mask.includes('◾')) {
+          collector.stop();
+          return i.channel.send('🎉 Tebrikler ' + LT + '@' + i.user.id + '>! Kelimeyi bildin: **' + kelime + '**');
+        }
+        if (kalanHak <= 0) {
+          collector.stop();
+          return i.channel.send('💀 Kaybettin ' + LT + '@' + i.user.id + '>! Kelime: **' + kelime + '**');
+        }
+        msg.edit({ content: '🕹️ **ADAM ASMACA**\nKelime: `' + mask + '`\nKalan Hak: `' + kalanHak + '`' }).catch(() => {});
+      });
+      return true;
+    }
+
+    if (c === 'slot') {
+      const semboller = ['🍒', '🍋', '🔔', '💎', '7️⃣'];
+      const s1 = semboller[Math.floor(Math.random() * semboller.length)];
+      const s2 = semboller[Math.floor(Math.random() * semboller.length)];
+      const s3 = semboller[Math.floor(Math.random() * semboller.length)];
+      const kazan = s1 === s2 && s2 === s3;
+      const emb = new EmbedBuilder()
+        .setColor(kazan ? '#22c55e' : '#ef4444')
+        .setTitle('🎰 VIP SLOT MAKİNESİ')
+        .setDescription('[ ' + s1 + ' | ' + s2 + ' | ' + s3 + ' ]\n\n' + (kazan ? '🎉 **BÜYÜK İKRAMİYE! Kazandın!**' : '😢 Kaybettin, tekrar dene!'));
+      await i.reply({ embeds: [emb] });
+      return true;
+    }
+
+    if (c === 'rol-panel') {
+      const rol = i.options.getRole('rol');
+      const baslik = i.options.getString('baslik');
+      const row = new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('vip_rol_' + rol.id).setLabel(rol.name).setStyle(ButtonStyle.Primary).setEmoji('🏷️'));
+      const emb = new EmbedBuilder().setColor('#0ea5e9').setTitle('🏷️ ' + baslik).setDescription('Aşağıdaki butona tıklayarak **' + rol.name + '** rolünü alabilir veya bırakabilirsin!');
+      await i.channel.send({ embeds: [emb], components: [row] });
+      await i.reply({ content: '✅ VIP Rol paneli kuruldu!', ephemeral: true });
+      return true;
+    }
+
+    if (c === 'duyuru-yap') {
+      const metin = i.options.getString('mesaj');
+      const gorsel = i.options.getAttachment('gorsel');
+      const emb = new EmbedBuilder().setColor('#a855f7').setTitle('📢 VIP SUNUCU DUYURUSU').setDescription(metin).setTimestamp();
+      if (gorsel) emb.setImage(gorsel.url);
+      await i.channel.send({ content: '@everyone', embeds: [emb] });
+      await i.reply({ content: '✅ Duyuru yapıldı!', ephemeral: true });
+      return true;
+    }
+
+    if (c === 'sayac-kur') {
+      const kanal = i.options.getChannel('kanal');
+      await kanal.setName('👥 Üye: ' + i.guild.memberCount).catch(() => {});
+      await i.reply({ content: '✅ Canlı üye sayacı ayarlandı: <#' + kanal.id + '>', ephemeral: true });
+      return true;
+    }
+  }
+
+  return false;
+}
+
+async function handleVipMsg(m, db) {
+  if (!m.guild || m.author.bot) return;
+  const vipActive = isVip(m.guild.id, db);
+  const low = m.content.toLowerCase().trim();
+
+  if (low.startsWith('!çiz')) {
+    if (!vipActive) {
+      await m.reply({ embeds: [vipWarningEmbed()], allowedMentions: { repliedUser: false } });
+      return true;
+    }
+    const sahne = m.content.slice(4).trim();
+    if (!sahne) return m.reply({ content: 'Efendim? Çizdirmek istediğin sahneyi yaz! Örn: `!çiz kedi astronot`', allowedMentions: { repliedUser: false } });
+    await m.channel.sendTyping();
+    const imgUrl = 'https://image.pollinations.ai/prompt/' + encodeURIComponent(sahne) + '?width=1024&height=1024&nologo=true';
+    const emb = new EmbedBuilder()
+      .setColor('#a855f7')
+      .setAuthor({ name: m.author.username + ' • AI Çizim', iconURL: m.author.displayAvatarURL({ dynamic: true }) })
+      .setTitle('🎨 ' + sahne)
+      .setImage(imgUrl)
+      .setFooter({ text: 'Pollinations AI • VIP Özel Çizim' })
+      .setTimestamp();
+    await m.reply({ embeds: [emb], allowedMentions: { repliedUser: false } });
+    return true;
+  }
+
+  if (!vipActive) return;
+
+  if (low === 'sa' || low === 'selam' || low === 'slm') {
+    const emb = new EmbedBuilder()
+      .setColor('#fbbf24')
+      .setAuthor({ name: m.author.username + ' Hoş Geldin!', iconURL: m.author.displayAvatarURL({ dynamic: true }) })
+      .setDescription('✨ Aleyküm selam ' + LT + '@' + m.author.id + '>! BnMache VIP sunucusuna hoş geldin, keyifli sohbetler!')
+      .setTimestamp();
+    await m.reply({ embeds: [emb], allowedMentions: { repliedUser: false } });
+    return;
+  }
+
+  const kufurler = ['amk', 'aq', 'oç', 'oc', 'orospu', 'piç', 'pic', 'sik', 'siktir', 'yarrak', 'yarak', 'göt', 'got', 'pezevenk', 'kahpe', 'ibne', 'puşt', 'pust', 'mk', 'sg'];
+  const isAd = /(discord\.gg\/|discord\.com\/invite\/|http:\/\/|https:\/\/)/i.test(low);
+  const kelimeler = low.replace(/[^a-zçğıöşü0-9\s]/g, '').split(/\s+/);
+  const isBad = kelimeler.some(w => kufurler.some(k => w === k || (k.length >= 3 && w.startsWith(k))));
+
+  if (isAd || isBad) {
+    await m.delete().catch(() => {});
+    await m.member?.timeout(60000, 'BnMache VIP Koruma: Küfür/Reklam').catch(() => {});
+    await m.channel.send('🛡️ <@' + m.author.id + '> ' + (isAd ? 'reklam yasak!' : 'küfür yasak!') + ' **1 dakika Timeout (mute)** uygulandı.').then(x => setTimeout(() => x.delete().catch(() => {}), 4000));
+    return;
+  }
+}
+
+async function handleVipButton(i, db) {
+  if (i.customId.startsWith('vip_rol_')) {
+    const rolId = i.customId.split('_')[2];
+    const rol = i.guild.roles.cache.get(rolId);
+    if (!rol) return i.reply({ content: '❌ Rol bulunamadı.', ephemeral: true });
+    if (i.member.roles.cache.has(rolId)) {
+      await i.member.roles.remove(rolId).catch(() => {});
+      return i.reply({ content: '🗑️ **' + rol.name + '** rolü üzerinizden alındı.', ephemeral: true });
+    } else {
+      await i.member.roles.add(rolId).catch(() => {});
+      return i.reply({ content: '✅ **' + rol.name + '** rolü üzerinize eklendi!', ephemeral: true });
+    }
+  }
+}
+
+module.exports = { isVip, updateGuildVipStatus, checkVipInterval, handleVipCmd, handleVipMsg, handleVipButton };

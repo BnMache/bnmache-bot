@@ -8,10 +8,11 @@ const { handleSystemsMsg, handleJoinToCreate, handleSystemsCmd } = require('./si
 const { handleRadyoCmd } = require('./radyo');
 const { trackInviteJoin, trackInviteLeave, handleDavetCmd } = require('./davet');
 const askMache = require('./ai');
+const { checkVipInterval, handleVipCmd, handleVipMsg, handleVipButton } = require('./vip');
 
 const db = {
   yedekKanal: null, giris: null, cikis: null, tik: null, davetLog: null, ticketLog: null, seviyeLog: null,
-  ticketSayac: 0, otorol: null, oyun: null, sys: null, invStats: {}, invitedBy: {},
+  ticketSayac: 0, otorol: null, oyun: null, sys: null, vip: {}, vipLogo: null, invStats: {}, invitedBy: {},
   msgTotal: 0, msgDay: 0, voiceMins: 0, voiceDay: 0, voiceJoin: new Map(),
   invites: new Map(), userInvites: new Map(), sonHavuz: [], sonOdul: '', gwMap: new Map()
 };
@@ -42,6 +43,7 @@ client.once('ready', async () => {
   await loadCloudDB(client, db);
   startGambleLoop(client, db);
   setInterval(() => checkGiveaways(client, db), 10000);
+  setInterval(() => checkVipInterval(client, db), 60000);
   const rest = new REST({ version: '10' }).setToken(process.env.TOKEN);
   await rest.put(Routes.applicationCommands(client.user.id), { body: commands });
   for (const g of client.guilds.cache.values()) {
@@ -71,6 +73,7 @@ client.on('messageCreate', async m => {
   if (m.author.bot) return;
   db.msgTotal++;
   db.msgDay++;
+  if (await handleVipMsg(m, db)) return;
   await handleSystemsMsg(m, db);
   await handleGamesMsg(m, db);
   if (db.tik && m.channel.id === db.tik) {
@@ -127,6 +130,7 @@ client.on('interactionCreate', async i => {
   try {
     if (i.isStringSelectMenu() && i.customId === 'ticket_menu') return await openTicket(i, i.values[0], db);
     if (i.isButton()) {
+      if (i.customId.startsWith('vip_rol_')) return await handleVipButton(i, db);
       if (i.customId.startsWith('trv_')) {
         const [, sec, dog] = i.customId.split('_');
         return await i.update({ content: sec === dog ? '🎉 Doğru cevap **' + i.user.username + '**!' : '❌ Yanlış cevap **' + i.user.username + '**!', components: [] });
@@ -147,6 +151,7 @@ client.on('interactionCreate', async i => {
     }
 
     if (!i.isChatInputCommand()) return;
+    if (await handleVipCmd(i, db)) return;
     if (await handleDavetCmd(i, db)) return;
     if (await handleRadyoCmd(i)) return;
     if (await handleSystemsCmd(i, db)) return;
@@ -156,7 +161,7 @@ client.on('interactionCreate', async i => {
     const c = i.commandName;
     if (c === 'yardım') {
       return await i.reply({
-        content: 'Komutlar: `!mache`, `!afk`, `/davet`, `/davetekle`, `/davetsıfırla`, `/log-ayarla`, `/log-kapat`, `/gamble-duyuru-ayarla`, `/gamble-duyuru-kapat`, `/radyo`, `/radyo-dur`, `/gorsel-kanal-ayarla`, `/ozel-oda-ayarla`, `/koruma-ayarla`, `/bom-kanal-ayarla`, `/kelime-kanal-ayarla`, `/sayma-kanal-ayarla`, `/trivia`, `/yazı-tura`, `/8top`, `/otorol-ayarla`, `/çekiliş`, `/reroll`, `/drop`, `/çark`, `/ticket`, `/sunucuistatistik`, `/giriscikisayarla`, `/tikcarpi`, `/temizle`, `/kilit`, `/kilit-aç`, `/yasakla`',
+        content: 'Komutlar: `!mache`, `!afk`, `/davet`, `/davetekle`, `/davetsıfırla`, `/log-ayarla`, `/log-kapat`, `/gamble-duyuru-ayarla`, `/gamble-duyuru-kapat`, `/radyo`, `/radyo-dur`, `/gorsel-kanal-ayarla`, `/ozel-oda-ayarla`, `/koruma-ayarla`, `/bom-kanal-ayarla`, `/kelime-kanal-ayarla`, `/sayma-kanal-ayarla`, `/trivia`, `/yazı-tura`, `/8top`, `/otorol-ayarla`, `/çekiliş`, `/reroll`, `/drop`, `/çark`, `/ticket`, `/sunucuistatistik`, `/giriscikisayarla`, `/tikcarpi`, `/temizle`, `/kilit`, `/kilit-aç`, `/yasakla`, `/vip`, `/vip-al`, `/vip-logo-ayarla`, `/vip-durum`, `/düello`, `/xox`, `/tkm`, `/adam-asmaca`, `/slot`, `/rol-panel`, `/duyuru-yap`, `/sayac-kur`',
         ephemeral: true
       });
     }

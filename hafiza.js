@@ -14,6 +14,8 @@ function applyParsedData(v, db) {
   db.ticketSayac = v.ticketSayac || 0;
   db.otorol = v.otorol || null;
   db.oneriCh = v.oneriCh || null;
+  db.vip = v.vip || {};
+  db.vipLogo = v.vipLogo || null;
   if (v.oyun) db.oyun = v.oyun;
   if (v.sys) db.sys = v.sys;
   if (v.invStats) db.invStats = v.invStats;
@@ -117,6 +119,8 @@ async function writeCloudDB(client, db) {
     ticketSayac: db.ticketSayac || 0,
     otorol: db.otorol || null,
     oneriCh: db.oneriCh || null,
+    vip: db.vip || {},
+    vipLogo: db.vipLogo || null,
     oyun: db.oyun || null,
     sys: db.sys || null,
     invStats: db.invStats || {},
