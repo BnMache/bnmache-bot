@@ -392,34 +392,75 @@ async function handleVipMsg(m, db) {
       }
     }
 
-    const seed = Math.floor(Math.random() * 999999);
     let buffer = null;
 
-    try {
-      const fluxUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(ingilizceTarif)}?model=flux&width=1024&height=1024&nologo=true&seed=${seed}`;
-      const res = await fetch(fluxUrl, { signal: AbortSignal.timeout(12000) });
-      if (res.ok) {
-        const ab = await res.arrayBuffer();
-        if (ab && ab.byteLength > 1000) {
-          buffer = Buffer.from(ab);
+    // 1) Birincil Motor: Doğrudan Gemini Görsel Üretimi (Imagen 3.0)
+    if (process.env.GEMINI_API_KEY) {
+      try {
+        const imagenEndpoint = `https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict?key=${process.env.GEMINI_API_KEY}`;
+        const imgRes = await fetch(imagenEndpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            instances: [{ prompt: ingilizceTarif }],
+            parameters: { sampleCount: 1 }
+          }),
+          signal: AbortSignal.timeout(15000)
+        });
+        if (imgRes.ok) {
+          const imgData = await imgRes.json();
+          const b64 = imgData.predictions?.[0]?.bytesBase64Encoded;
+          if (b64) {
+            buffer = Buffer.from(b64, 'base64');
+          }
         }
+      } catch (err) {
+        console.error('Imagen 3.0 Error:', err);
       }
-    } catch (e) {
-      console.error('Çiz Flux Error:', e);
+    }
+
+    // 2) Otomatik Yedek Motor (Fallback): gemini-2.5-flash-image veya Pollinations AI
+    if (!buffer && process.env.GEMINI_API_KEY) {
+      try {
+        const flashImageEndpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent?key=${process.env.GEMINI_API_KEY}`;
+        const fiRes = await fetch(flashImageEndpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: ingilizceTarif }] }],
+            generationConfig: { responseModalities: ["IMAGE"] }
+          }),
+          signal: AbortSignal.timeout(15000)
+        });
+        if (fiRes.ok) {
+          const fiData = await fiRes.json();
+          const part = fiData.candidates?.[0]?.content?.parts?.find(p => p.inlineData || p.inline_data);
+          const base64Data = part?.inlineData?.data || part?.inline_data?.data;
+          if (base64Data) {
+            buffer = Buffer.from(base64Data, 'base64');
+          }
+        }
+      } catch (err) {
+        console.error('Gemini 2.5 Flash Image Error:', err);
+      }
     }
 
     if (!buffer) {
       try {
-        const turboUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(ingilizceTarif)}?model=turbo&width=1024&height=1024&nologo=true&seed=${seed}`;
-        const res2 = await fetch(turboUrl, { signal: AbortSignal.timeout(12000) });
-        if (res2.ok) {
-          const ab2 = await res2.arrayBuffer();
-          if (ab2 && ab2.byteLength > 1000) {
-            buffer = Buffer.from(ab2);
+        const seed = Math.floor(Math.random() * 999999);
+        const pollinationsUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(ingilizceTarif)}?width=1024&height=1024&nologo=true&seed=${seed}`;
+        const res = await fetch(pollinationsUrl, {
+          headers: { 'User-Agent': 'Mozilla/5.0' },
+          signal: AbortSignal.timeout(12000)
+        });
+        if (res.ok) {
+          const ab = await res.arrayBuffer();
+          if (ab && ab.byteLength > 1000) {
+            buffer = Buffer.from(ab);
           }
         }
       } catch (e) {
-        console.error('Çiz Turbo Error:', e);
+        console.error('Pollinations Fallback Error:', e);
       }
     }
 
@@ -432,14 +473,14 @@ async function handleVipMsg(m, db) {
       const attachment = new AttachmentBuilder(buffer, { name: 'bnmache-ai.png' });
       const emb = new EmbedBuilder()
         .setColor('#a855f7')
-        .setAuthor({ name: m.author.username + ' • AI Çizim (Flux/Turbo)', iconURL: m.author.displayAvatarURL({ dynamic: true }) })
+        .setAuthor({ name: m.author.username + ' • AI Çizim', iconURL: m.author.displayAvatarURL({ dynamic: true }) })
         .setTitle('🎨 ' + sahne)
         .setImage('attachment://bnmache-ai.png')
-        .setFooter({ text: 'Pollinations AI • Seed: ' + seed })
+        .setFooter({ text: 'BnMache AI Görsel Üretimi' })
         .setTimestamp();
 
       await statusMsg.delete().catch(() => {});
-      await m.channel.send({ embeds: [emb], files: [attachment], allowedMentions: { repliedUser: false } });
+      await m.reply({ embeds: [emb], files: [attachment], allowedMentions: { repliedUser: false } });
     } catch (err) {
       console.error('Çiz Send Error:', err);
       await statusMsg.edit({ content: '❌ Görsel gönderilirken bir hata oluştu!' }).catch(() => {});
