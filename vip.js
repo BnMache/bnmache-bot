@@ -50,6 +50,8 @@ async function sendVipWebhook(channel, options, db) {
       });
     } else if (!webhook.avatar && base64Logo) {
       await webhook.edit({ avatar: base64Logo }).catch(() => {});
+    } else if (webhook && base64Logo) {
+      await webhook.edit({ avatar: base64Logo }).catch(() => {});
     }
 
     if (!webhook) {
