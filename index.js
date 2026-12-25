@@ -82,7 +82,7 @@ client.on('messageCreate', async m => {
   }
   const t = m.content.toLowerCase().trim();
   const opt = { allowedMentions: { repliedUser: false } };
-  if (t.startsWith('!mache')) return askMache(m);
+  if (t.startsWith('!mache')) return askMache(m, client, db);
   if (t === '!ip') m.reply({ content: '🎮 IP: ' + IP, ...opt });
   else if (t === '!site') m.reply({ content: '🌐 Site: ' + SITE, ...opt });
   else if (t === '!kick') m.reply({ content: '🟢 Kick: ' + KICK, ...opt });
@@ -99,7 +99,7 @@ client.on('guildMemberAdd', async m => {
           .setAuthor({ name: 'SUNUCUMUZA HOŞ GELDİN!', iconURL: m.guild.iconURL({ dynamic: true }) })
           .setThumbnail(m.user.displayAvatarURL({ dynamic: true, size: 256 }))
           .setTitle(m.user.username)
-          .setDescription('📥 ' + LT + '@' + m.user.id + '> aramıza katıldı!\n👥 **Üye #' + m.guild.memberCount + '** • Aramıza hoş geldin!')
+          .setDescription('📥 ' + LT + '@' + m.user.id + '> katıldı!\n👥 **Üye #' + m.guild.memberCount + '** • Aramıza hoş geldin!')
           .setTimestamp()
       ]
     }).catch(() => {});
