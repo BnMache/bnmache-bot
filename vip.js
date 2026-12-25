@@ -107,8 +107,7 @@ function vipWarningEmbed() {
   return new EmbedBuilder()
     .setColor('#f59e0b')
     .setTitle('⚠️ VIP Sistemi Gerekli')
-    .setDescription('Bu sunucuda **VIP özellikleri** aktif değil!
-Bot sahibine `/vip` komutu ile bu sunucu için VIP açtırarak tüm özel sistemleri anında aktif edebilirsiniz.')
+    .setDescription('Bu sunucuda **VIP özellikleri** aktif değil!\nBot sahibine `/vip` komutu ile bu sunucu için VIP açtırarak tüm özel sistemleri anında aktif edebilirsiniz.')
     .setTimestamp();
 }
 
