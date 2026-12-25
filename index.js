@@ -8,13 +8,13 @@ const { handleSystemsMsg, handleJoinToCreate, handleSystemsCmd } = require('./si
 const { handleRadyoCmd } = require('./radyo');
 const { trackInviteJoin, trackInviteLeave, handleDavetCmd } = require('./davet');
 const askMache = require('./ai');
-const { checkVipInterval, handleVipCmd, handleVipMsg, handleVipButton } = require('./vip');
+const { checkVipInterval, handleVipCmd, handleVipMsg, handleVipButton, handleVipAntiRaid } = require('./vip');
 
 const db = {
   yedekKanal: null, giris: null, cikis: null, tik: null, davetLog: null, ticketLog: null, seviyeLog: null,
   ticketSayac: 0, otorol: null, oyun: null, sys: null, vip: {}, vipLogo: null, invStats: {}, invitedBy: {},
   msgTotal: 0, msgDay: 0, voiceMins: 0, voiceDay: 0, voiceJoin: new Map(),
-  invites: new Map(), userInvites: new Map(), sonHavuz: [], sonOdul: '', gwMap: new Map()
+  invites: new Map(), userInvites: new Map(), sonHavuz: [], sonOdul: '', gwMap: new Map(), autoReply: {}, antiRaid: {}
 };
 
 const client = new Client({
@@ -89,6 +89,7 @@ client.on('messageCreate', async m => {
 });
 
 client.on('guildMemberAdd', async m => {
+  await handleVipAntiRaid(m, db);
   await applyOtorol(m, db);
   const ch = db.giris && m.guild.channels.cache.get(db.giris);
   if (ch) {
@@ -160,7 +161,7 @@ client.on('interactionCreate', async i => {
     const c = i.commandName;
     if (c === 'yardım') {
       return await i.reply({
-        content: 'Komutlar: `!mache`, `!afk`, `/davet`, `/davetekle`, `/davetsıfırla`, `/log-ayarla`, `/log-kapat`, `/gamble-duyuru-ayarla`, `/gamble-duyuru-kapat`, `/radyo`, `/radyo-dur`, `/gorsel-kanal-ayarla`, `/ozel-oda-ayarla`, `/koruma-ayarla`, `/bom-kanal-ayarla`, `/kelime-kanal-ayarla`, `/sayma-kanal-ayarla`, `/trivia`, `/yazı-tura`, `/8top`, `/otorol-ayarla`, `/çekiliş`, `/reroll`, `/drop`, `/çark`, `/ticket`, `/sunucuistatistik`, `/giriscikisayarla`, `/tikcarpi`, `/temizle`, `/kilit`, `/kilit-aç`, `/yasakla`, `/vip`, `/vip-al`, `/vip-logo-ayarla`, `/vip-durum`, `/düello`, `/xox`, `/tkm`, `/adam-asmaca`, `/slot`, `/rol-panel`, `/duyuru-yap`, `/sayac-kur`',
+        content: 'Komutlar: `!mache`, `!afk`, `/davet`, `/davetekle`, `/davetsıfırla`, `/log-ayarla`, `/log-kapat`, `/gamble-duyuru-ayarla`, `/gamble-duyuru-kapat`, `/radyo`, `/radyo-dur`, `/gorsel-kanal-ayarla`, `/ozel-oda-ayarla`, `/koruma-ayarla`, `/bom-kanal-ayarla`, `/kelime-kanal-ayarla`, `/sayma-kanal-ayarla`, `/trivia`, `/yazı-tura`, `/8top`, `/otorol-ayarla`, `/çekiliş`, `/reroll`, `/drop`, `/çark`, `/ticket`, `/sunucuistatistik`, `/giriscikisayarla`, `/tikcarpi`, `/temizle`, `/kilit`, `/kilit-aç`, `/yasakla`, `/vip`, `/vip-al`, `/vip-logo-ayarla`, `/vip-durum`, `/düello`, `/xox`, `/tkm`, `/adam-asmaca`, `/slot`, `/rol-panel`, `/duyuru-yap`, `/sayac-kur`, `/oto-cevap-ekle`, `/oto-cevap-sil`, `/oto-cevap-liste`, `/anti-raid`, `/vip-kart`',
         ephemeral: true
       });
     }

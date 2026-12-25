@@ -51,5 +51,10 @@ module.exports = [
   cmd('slot', 'VIP Slot Makinesi'),
   adm('rol-panel', 'VIP Rol Alma Paneli Kurar').addRoleOption(o => o.setName('rol').setDescription('Verilecek Rol').setRequired(true)).addStringOption(o => o.setName('baslik').setDescription('Panel Başlığı').setRequired(true)),
   mod('duyuru-yap', 'VIP Resimli Duyuru Kartı Oluşturur', PermissionFlagsBits.ManageMessages).addStringOption(o => o.setName('mesaj').setDescription('Duyuru Metni').setRequired(true)).addAttachmentOption(o => o.setName('gorsel').setDescription('Görsel')),
-  adm('sayac-kur', 'VIP Canlı Üye Sayacı Kurar').addChannelOption(o => o.setName('kanal').setDescription('Ses veya Yazı Kanalı').setRequired(true))
+  adm('sayac-kur', 'VIP Canlı Üye Sayacı Kurar').addChannelOption(o => o.setName('kanal').setDescription('Ses veya Yazı Kanalı').setRequired(true)),
+  adm('oto-cevap-ekle', 'Özel oto-cevap ekler').addStringOption(o => o.setName('soru').setDescription('Tetikleyici kelime').setRequired(true)).addStringOption(o => o.setName('cevap').setDescription('Botun vereceği yanıt').setRequired(true)),
+  adm('oto-cevap-sil', 'Oto-cevabı siler').addStringOption(o => o.setName('soru').setDescription('Tetikleyici kelime').setRequired(true)),
+  adm('oto-cevap-liste', 'Oto-cevap listesini gösterir'),
+  adm('anti-raid', 'VIP baskın korumasını açar/kapatır').addStringOption(o => o.setName('durum').setDescription('Durum').setRequired(true).addChoices({ name: 'Açık', value: 'acik' }, { name: 'Kapalı', value: 'kapali' })),
+  cmd('vip-kart', 'VIP profil ve sunucu kartını gösterir').addUserOption(o => o.setName('kullanici').setDescription('Üye'))
 ];

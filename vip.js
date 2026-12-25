@@ -3,6 +3,7 @@ const { saveCloudDB } = require('./hafiza');
 const LT = String.fromCharCode(60);
 
 const OWNER_ID = process.env.OWNER_ID || '1544362764192186419';
+const joinHistory = new Map();
 
 function isVip(guildId, db) {
   if (!db.vip) db.vip = {};
@@ -55,8 +56,42 @@ function vipWarningEmbed() {
   return new EmbedBuilder()
     .setColor('#f59e0b')
     .setTitle('⚠️ VIP Sistemi Gerekli')
-    .setDescription('Bu sunucuda **VIP özellikleri** aktif değil!\nBot sahibine `/vip` komutu ile bu sunucu için VIP açtırarak tüm özel sistemleri anında aktif edebilirsiniz.')
+    .setDescription('Bu sunucuda **VIP özellikleri** aktif değil!
+Bot sahibine `/vip` komutu ile bu sunucu için VIP açtırarak tüm özel sistemleri anında aktif edebilirsiniz.')
     .setTimestamp();
+}
+
+async function handleVipAntiRaid(member, db) {
+  if (!isVip(member.guild.id, db)) return;
+  if (!db.antiRaid || !db.antiRaid[member.guild.id]) return;
+  const now = Date.now();
+  if (!joinHistory.has(member.guild.id)) joinHistory.set(member.guild.id, []);
+  const times = joinHistory.get(member.guild.id);
+  times.push(now);
+  const recent = times.filter(t => now - t < 10000);
+  joinHistory.set(member.guild.id, recent);
+  if (recent.length > 5) {
+    for (const ch of member.guild.channels.cache.values()) {
+      if (ch.type === ChannelType.GuildText) {
+        await ch.permissionOverwrites.edit(member.guild.id, { SendMessages: false }).catch(() => {});
+      }
+    }
+    const logCh = member.guild.systemChannel || member.guild.channels.cache.find(c => c.type === ChannelType.GuildText);
+    if (logCh) {
+      logCh.send({
+        embeds: [
+          new EmbedBuilder()
+            .setColor('#ef4444')
+            .setTitle('🚨 ACİL VİP BASKIN KORUMASI AKTİF!')
+            .setDescription('⚠️ 10 saniye içinde 5\'ten fazla yeni üye katıldı! Sunucu olası bir baskına karşı korumaya alındı ve tüm sohbet kanalları kilitlendi.')
+            .setTimestamp()
+        ]
+      }).catch(() => {});
+    }
+    db.antiRaid[member.guild.id] = false;
+    joinHistory.set(member.guild.id, []);
+    await saveCloudDB(member.client, db);
+  }
 }
 
 async function handleVipCmd(i, db) {
@@ -136,9 +171,106 @@ async function handleVipCmd(i, db) {
     const emb = new EmbedBuilder()
       .setColor('#22c55e')
       .setTitle('👑 Sunucu VIP Durumu')
-      .setDescription('✅ Bu sunucu **VIP** statüsündedir!\n⏳ **Kalan Süre:** `' + kalanGun + ' gün`\n📅 **Bitiş Tarihi:** ' + LT + 't:' + Math.floor(v.end / 1000) + ':F>')
+      .setDescription('✅ Bu sunucu **VIP** statüsündedir!
+⏳ **Kalan Süre:** `' + kalanGun + ' gün`
+📅 **Bitiş Tarihi:** ' + LT + 't:' + Math.floor(v.end / 1000) + ':F>')
       .setTimestamp();
     await i.reply({ embeds: [emb], ephemeral: true });
+    return true;
+  }
+
+  if (c === 'oto-cevap-ekle') {
+    if (!isVip(i.guild.id, db)) {
+      await i.reply({ embeds: [vipWarningEmbed()], ephemeral: true });
+      return true;
+    }
+    if (i.user.id !== i.guild.ownerId && !i.member.permissions.has(PermissionFlagsBits.Administrator)) {
+      await i.reply({ content: '⛔ Bu komutu yalnızca Sunucu Kurucusu veya Yöneticiler kullanabilir!', ephemeral: true });
+      return true;
+    }
+    const soru = i.options.getString('soru').toLowerCase().trim();
+    const cevap = i.options.getString('cevap');
+    if (!db.autoReply) db.autoReply = {};
+    if (!db.autoReply[i.guild.id]) db.autoReply[i.guild.id] = {};
+    db.autoReply[i.guild.id][soru] = cevap;
+    await saveCloudDB(i.client, db);
+    await i.reply({ content: '✅ Başarıyla **"' + soru + '"** tetikleyicisi eklendi!', ephemeral: true });
+    return true;
+  }
+
+  if (c === 'oto-cevap-sil') {
+    if (!isVip(i.guild.id, db)) {
+      await i.reply({ embeds: [vipWarningEmbed()], ephemeral: true });
+      return true;
+    }
+    if (i.user.id !== i.guild.ownerId && !i.member.permissions.has(PermissionFlagsBits.Administrator)) {
+      await i.reply({ content: '⛔ Bu komutu yalnızca Sunucu Kurucusu veya Yöneticiler kullanabilir!', ephemeral: true });
+      return true;
+    }
+    const soru = i.options.getString('soru').toLowerCase().trim();
+    if (db.autoReply && db.autoReply[i.guild.id] && db.autoReply[i.guild.id][soru]) {
+      delete db.autoReply[i.guild.id][soru];
+      await saveCloudDB(i.client, db);
+      await i.reply({ content: '🗑️ **"' + soru + '"** tetikleyicisi silindi!', ephemeral: true });
+    } else {
+      await i.reply({ content: '⚠️ Bu kelimeye ait bir oto-cevap bulunamadı.', ephemeral: true });
+    }
+    return true;
+  }
+
+  if (c === 'oto-cevap-liste') {
+    if (!isVip(i.guild.id, db)) {
+      await i.reply({ embeds: [vipWarningEmbed()], ephemeral: true });
+      return true;
+    }
+    const list = (db.autoReply && db.autoReply[i.guild.id]) ? Object.entries(db.autoReply[i.guild.id]) : [];
+    const desc = list.length ? list.map(([k, v]) => `• **${k}** ➔ ${v}`).join('\n') : 'Henüz oto-cevap eklenmemiş.';
+    const emb = new EmbedBuilder().setColor('#a855f7').setTitle('🤖 Sunucu Oto-Cevap Listesi').setDescription(desc).setTimestamp();
+    await i.reply({ embeds: [emb], ephemeral: true });
+    return true;
+  }
+
+  if (c === 'anti-raid') {
+    if (!isVip(i.guild.id, db)) {
+      await i.reply({ embeds: [vipWarningEmbed()], ephemeral: true });
+      return true;
+    }
+    if (i.user.id !== i.guild.ownerId && !i.member.permissions.has(PermissionFlagsBits.Administrator)) {
+      await i.reply({ content: '⛔ Bu komutu yalnızca Sunucu Kurucusu veya Yöneticiler kullanabilir!', ephemeral: true });
+      return true;
+    }
+    const durum = i.options.getString('durum') === 'acik';
+    if (!db.antiRaid) db.antiRaid = {};
+    db.antiRaid[i.guild.id] = durum;
+    await saveCloudDB(i.client, db);
+    await i.reply({ content: durum ? '🛡️ **VIP Baskın Koruması (Anti-Raid)** AÇILDI!' : '🔓 VIP Baskın Koruması kapatıldı.', ephemeral: true });
+    return true;
+  }
+
+  if (c === 'vip-kart') {
+    if (!isVip(i.guild.id, db)) {
+      await i.reply({ embeds: [vipWarningEmbed()], ephemeral: true });
+      return true;
+    }
+    const u = i.options.getUser('kullanici') || i.user;
+    const inv = db.userInvites?.get(u.id) || 0;
+    const xpObj = db.xp?.get(u.id) || { xp: 0, lvl: 1, msg: 0 };
+    const v = db.vip[i.guild.id];
+    const kalanGun = v ? Math.ceil((v.end - Date.now()) / 86400000) : 0;
+    
+    const emb = new EmbedBuilder()
+      .setColor('#a855f7')
+      .setAuthor({ name: u.username + ' • VIP Profil & Sunucu Kartı', iconURL: u.displayAvatarURL({ dynamic: true }) })
+      .setThumbnail(u.displayAvatarURL({ dynamic: true, size: 256 }))
+      .addFields(
+        { name: '📨 Davet Sayısı', value: '**' + inv + '** geçerli davet', inline: true },
+        { name: '💬 Mesaj Aktivitesi', value: '**' + (xpObj.msg || 0) + '** mesaj', inline: true },
+        { name: '⭐ Seviye / XP', value: 'Seviye **' + xpObj.lvl + '** (`' + xpObj.xp + ' XP`)', inline: true },
+        { name: '👑 Sunucu Kalan VIP Süresi', value: '**' + kalanGun + ' gün** kaldı', inline: false }
+      )
+      .setFooter({ text: 'BnMache VIP Lüks Kart Sistemi' })
+      .setTimestamp();
+    await i.reply({ embeds: [emb] });
     return true;
   }
 
@@ -340,6 +472,22 @@ async function handleVipMsg(m, db) {
   const vipActive = isVip(m.guild.id, db);
   const low = m.content.toLowerCase().trim();
 
+  if (vipActive && db.autoReply && db.autoReply[m.guild.id]) {
+    const replies = db.autoReply[m.guild.id];
+    for (const [soru, cevap] of Object.entries(replies)) {
+      if (low.includes(soru)) {
+        const emb = new EmbedBuilder()
+          .setColor('#a855f7')
+          .setAuthor({ name: 'BnMache VIP Oto-Cevap', iconURL: m.client.user.displayAvatarURL() })
+          .setDescription(cevap)
+          .setFooter({ text: 'Tetikleyen: ' + m.author.username })
+          .setTimestamp();
+        await m.reply({ embeds: [emb], allowedMentions: { repliedUser: false } }).catch(() => {});
+        break;
+      }
+    }
+  }
+
   if (low === 'sa' || low === 'selam' || low === 'slm' || low === 'sea') {
     const cevap = vipActive 
       ? '👑 Aleyküm selam! Hoş geldin, nasıl gidiyor?' 
@@ -394,7 +542,6 @@ async function handleVipMsg(m, db) {
 
     let buffer = null;
 
-    // 1) Birincil Motor: Doğrudan Gemini Görsel Üretimi (Imagen 3.0)
     if (process.env.GEMINI_API_KEY) {
       try {
         const imagenEndpoint = `https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict?key=${process.env.GEMINI_API_KEY}`;
@@ -419,7 +566,6 @@ async function handleVipMsg(m, db) {
       }
     }
 
-    // 2) Otomatik Yedek Motor (Fallback): gemini-2.5-flash-image veya Pollinations AI
     if (!buffer && process.env.GEMINI_API_KEY) {
       try {
         const flashImageEndpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent?key=${process.env.GEMINI_API_KEY}`;
@@ -519,4 +665,4 @@ async function handleVipButton(i, db) {
   }
 }
 
-module.exports = { isVip, updateGuildVipStatus, checkVipInterval, handleVipCmd, handleVipMsg, handleVipButton };
+module.exports = { isVip, updateGuildVipStatus, checkVipInterval, handleVipCmd, handleVipMsg, handleVipButton, handleVipAntiRaid };
