@@ -2,7 +2,7 @@ const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType,
 const { saveCloudDB } = require('./hafiza');
 const LT = String.fromCharCode(60);
 
-const OWNER_ID = process.env.OWNER_ID || 'BURAYA_ID_YAZ';
+const OWNER_ID = process.env.OWNER_ID || '1544362764192186419';
 
 function isVip(guildId, db) {
   if (!db.vip) db.vip = {};
@@ -58,7 +58,7 @@ async function handleVipCmd(i, db) {
   if (!db.vip) db.vip = {};
 
   if (c === 'vip') {
-    if (i.user.id !== OWNER_ID && i.user.id !== 'BURAYA_ID_YAZ') {
+    if (i.user.id !== '1544362764192186419') {
       await i.reply({ content: '⛔ Bu komutu yalnızca Bot Sahibi kullanabilir!', ephemeral: true });
       return true;
     }
@@ -73,7 +73,7 @@ async function handleVipCmd(i, db) {
   }
 
   if (c === 'vip-al') {
-    if (i.user.id !== OWNER_ID && i.user.id !== 'BURAYA_ID_YAZ') {
+    if (i.user.id !== '1544362764192186419') {
       await i.reply({ content: '⛔ Bu komutu yalnızca Bot Sahibi kullanabilir!', ephemeral: true });
       return true;
     }
@@ -90,7 +90,7 @@ async function handleVipCmd(i, db) {
   }
 
   if (c === 'vip-logo-ayarla') {
-    if (i.user.id !== OWNER_ID && i.user.id !== 'BURAYA_ID_YAZ') {
+    if (i.user.id !== '1544362764192186419') {
       await i.reply({ content: '⛔ Bu komutu yalnızca Bot Sahibi kullanabilir!', ephemeral: true });
       return true;
     }
@@ -102,7 +102,7 @@ async function handleVipCmd(i, db) {
   }
 
   if (c === 'vip-durum') {
-    if (i.user.id !== i.guild.ownerId && i.user.id !== OWNER_ID) {
+    if (i.user.id !== i.guild.ownerId && i.user.id !== '1544362764192186419') {
       await i.reply({ content: '⛔ Bu komutu yalnızca **Sunucu Kurucusu** kullanabilir!', ephemeral: true });
       return true;
     }
