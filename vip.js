@@ -339,14 +339,9 @@ async function handleVipMsg(m, db) {
 
   if (!vipActive) return;
 
-  if (low === 'sa' || low === 'selam' || low === 'slm') {
-    const emb = new EmbedBuilder()
-      .setColor('#fbbf24')
-      .setAuthor({ name: m.author.username + ' Hoş Geldin!', iconURL: m.author.displayAvatarURL({ dynamic: true }) })
-      .setDescription('✨ Aleyküm selam ' + LT + '@' + m.author.id + '>! BnMache VIP sunucusuna hoş geldin, keyifli sohbetler!')
-      .setTimestamp();
-    await m.reply({ embeds: [emb], allowedMentions: { repliedUser: false } });
-    return;
+  if (low === 'sa' || low === 'selam' || low === 'slm' || low === 'sea') {
+    await m.reply({ content: '👑 Aleyküm selam! Hoş geldin, nasıl gidiyor?', allowedMentions: { repliedUser: false } });
+    return true;
   }
 
   const kufurler = ['amk', 'aq', 'oç', 'oc', 'orospu', 'piç', 'pic', 'sik', 'siktir', 'yarrak', 'yarak', 'göt', 'got', 'pezevenk', 'kahpe', 'ibne', 'puşt', 'pust', 'mk', 'sg'];
@@ -358,7 +353,7 @@ async function handleVipMsg(m, db) {
     await m.delete().catch(() => {});
     await m.member?.timeout(60000, 'BnMache VIP Koruma: Küfür/Reklam').catch(() => {});
     await m.channel.send('🛡️ <@' + m.author.id + '> ' + (isAd ? 'reklam yasak!' : 'küfür yasak!') + ' **1 dakika Timeout (mute)** uygulandı.').then(x => setTimeout(() => x.delete().catch(() => {}), 4000));
-    return;
+    return true;
   }
 }
 
