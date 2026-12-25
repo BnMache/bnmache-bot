@@ -324,9 +324,17 @@ async function handleVipCmd(i, db) {
 }
 
 async function handleVipMsg(m, db) {
-  if (!m.guild || m.author.bot) return;
+  if (!m.guild || m.author.bot) return false;
   const vipActive = isVip(m.guild.id, db);
   const low = m.content.toLowerCase().trim();
+
+  if (low === 'sa' || low === 'selam' || low === 'slm' || low === 'sea') {
+    const cevap = vipActive 
+      ? '👑 Aleyküm selam! Hoş geldin, nasıl gidiyor?' 
+      : 'Aleyküm selam! 👋 Hoş geldin, nasıl gidiyor?';
+    await m.reply({ content: cevap, allowedMentions: { repliedUser: false } });
+    return true;
+  }
 
   if (low.startsWith('!çiz')) {
     if (!vipActive) {
@@ -348,12 +356,7 @@ async function handleVipMsg(m, db) {
     return true;
   }
 
-  if (!vipActive) return;
-
-  if (low === 'sa' || low === 'selam' || low === 'slm' || low === 'sea') {
-    await m.reply({ content: '👑 Aleyküm selam! Hoş geldin, nasıl gidiyor?', allowedMentions: { repliedUser: false } });
-    return true;
-  }
+  if (!vipActive) return false;
 
   const kufurler = ['amk', 'aq', 'oç', 'oc', 'orospu', 'piç', 'pic', 'sik', 'siktir', 'yarrak', 'yarak', 'göt', 'got', 'pezevenk', 'kahpe', 'ibne', 'puşt', 'pust', 'mk', 'sg'];
   const isAd = /(discord\.gg\/|discord\.com\/invite\/|http:\/\/|https:\/\/)/i.test(low);
@@ -366,6 +369,7 @@ async function handleVipMsg(m, db) {
     await m.channel.send('🛡️ <@' + m.author.id + '> ' + (isAd ? 'reklam yasak!' : 'küfür yasak!') + ' **1 dakika Timeout (mute)** uygulandı.').then(x => setTimeout(() => x.delete().catch(() => {}), 4000));
     return true;
   }
+  return false;
 }
 
 async function handleVipButton(i, db) {
