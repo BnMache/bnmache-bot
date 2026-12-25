@@ -83,8 +83,7 @@ client.on('messageCreate', async m => {
   const t = m.content.toLowerCase().trim();
   const opt = { allowedMentions: { repliedUser: false } };
   if (t.startsWith('!mache')) return askMache(m);
-  if (t === 'sa' || t === 'selam' || t === 'slm' || t === 'sea') m.reply({ content: '👑 Aleyküm selam! Hoş geldin, nasıl gidiyor?', ...opt });
-  else if (t === '!ip') m.reply({ content: '🎮 IP: ' + IP, ...opt });
+  if (t === '!ip') m.reply({ content: '🎮 IP: ' + IP, ...opt });
   else if (t === '!site') m.reply({ content: '🌐 Site: ' + SITE, ...opt });
   else if (t === '!kick') m.reply({ content: '🟢 Kick: ' + KICK, ...opt });
 });

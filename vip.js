@@ -1,4 +1,4 @@
-const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, PermissionFlagsBits } = require('discord.js');
+const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, PermissionFlagsBits, Routes } = require('discord.js');
 const { saveCloudDB } = require('./hafiza');
 const LT = String.fromCharCode(60);
 
@@ -20,15 +20,23 @@ async function updateGuildVipStatus(client, guildId, active, db) {
   if (!guild || !guild.members.me) return;
   try {
     if (active) {
-      await guild.members.me.setNickname('👑 BnMache VIP').catch(() => {});
+      let avatarBase64 = null;
       if (db.vipLogo) {
-        await guild.members.me.setAvatar(db.vipLogo).catch(() => {});
+        try {
+          const res = await fetch(db.vipLogo);
+          const buf = await res.arrayBuffer();
+          avatarBase64 = 'data:image/png;base64,' + Buffer.from(buf).toString('base64');
+        } catch (err) {}
       }
+      const body = { nick: '👑 BnMache VIP' };
+      if (avatarBase64) body.avatar = avatarBase64;
+      await client.rest.patch(Routes.guildMember(guildId, '@me'), { body });
     } else {
-      await guild.members.me.setNickname(null).catch(() => {});
-      await guild.members.me.setAvatar(null).catch(() => {});
+      await client.rest.patch(Routes.guildMember(guildId, '@me'), { body: { nick: null, avatar: null } });
     }
-  } catch (e) {}
+  } catch (e) {
+    console.error('VIP Status Update Error:', e);
+  }
 }
 
 async function checkVipInterval(client, db) {
@@ -97,6 +105,9 @@ async function handleVipCmd(i, db) {
     const url = i.options.getString('url');
     db.vipLogo = url;
     await saveCloudDB(i.client, db);
+    if (i.guild && isVip(i.guild.id, db)) {
+      await updateGuildVipStatus(i.client, i.guild.id, true, db);
+    }
     await i.reply({ content: '✅ VIP altın-mor logo URL\'si güncellendi!', ephemeral: true });
     return true;
   }
